@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>宇宙タヌキのRAW現像入門</title>
+<style>
+:root{--bg:#18191c;--panel:#232529;--panel2:#2b2e33;--line:#3a3d43;--text:#e8e6e1;--mute:#9a9790;--acc:#f0a23a;--ok:#5fcf7a;--ng:#ff7a6b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:15px;line-height:1.65}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 18px;border-bottom:1px solid var(--line);background:#1c1d21}
+header h1{font-size:18px;margin:0;letter-spacing:.04em}
+header h1 small{display:block;font-size:11px;color:var(--mute);font-weight:normal;letter-spacing:0}
+#steps{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+#steps button{min-width:34px;height:30px;padding:0 8px;border-radius:15px;border:1px solid var(--line);background:var(--panel);color:var(--mute);cursor:pointer;font-size:13px}
+#steps button.done{border-color:#4c8a5c;color:var(--ok)}
+#steps button.cur{background:var(--acc);border-color:var(--acc);color:#1a1a1a;font-weight:bold}
+.wrap{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:18px;padding:18px;max-width:1400px;margin:0 auto}
+@media (max-width:900px){.wrap{grid-template-columns:1fr;padding:10px}}
+.viewer{display:flex;flex-direction:column;gap:10px;min-width:0}
+@media (min-width:901px){.viewer{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto}}
+.stage.spotting #cv{cursor:crosshair}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:6px}
+@media (max-width:600px){.chips{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.chip{font-size:12.5px;padding:3px 7px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.ok{background:#21402b;color:#9fe3b0}.chip.ng{background:#3d2523;color:#ffb0a6}
+button.chip{border:1px solid transparent;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+button.chip:hover{border-color:rgba(255,255,255,.35)}
+button.chip.sel{border-color:#f0a23a;box-shadow:0 0 0 1px #f0a23a}
+.chiphint{margin-top:6px;padding:6px 9px;border-radius:6px;background:rgba(240,162,58,.12);border:1px solid rgba(240,162,58,.4);font-size:13px;line-height:1.6;color:var(--fg,#eee);font-weight:normal}
+.chiphint .mute{color:var(--mute);font-size:12px}
+.chiphint.mute{background:none;border-style:dashed;color:var(--mute)}
+#verdict .sub{font-size:12px;color:var(--mute);margin-top:4px}
+.sl .hint{font-size:12px;color:var(--mute)}
+.sl .val.reset{animation:valReset .6s}
+@keyframes valReset{0%{color:#fff;background:var(--acc,#f0a23a);border-radius:4px}100%{}}
+.curvebox{display:flex;flex-direction:column;align-items:center;gap:4px}
+.curvebox canvas{width:100%;max-width:300px;aspect-ratio:1;border:1px solid var(--line);border-radius:6px;touch-action:none;cursor:ns-resize}
+.curvebox .hint{font-size:12px;color:var(--mute)}
+.sl.chk input{width:auto;transform:scale(1.25)}
+#actions .grp{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%}
+#actions .grp span{font-size:13px;color:var(--mute);min-width:4em}
+#actions .grp .btn{padding:5px 10px}
+.stage{position:relative;background:#000;border:1px solid var(--line);border-radius:6px;overflow:hidden;touch-action:none}
+#cv{display:block;width:100%;height:auto}
+.tag{position:absolute;top:8px;padding:2px 8px;font-size:12px;border-radius:3px;background:rgba(0,0,0,.6);pointer-events:none}
+#tagB{left:8px}#tagA{right:8px}
+.tools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:13px;color:var(--mute)}
+.tools label{display:flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
+.tools .sp{flex:1}
+.histbox{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.histbox .cap{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.histbox .zones{display:grid;grid-template-columns:1fr 1.4fr 1.6fr 1.4fr 1fr;font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
+.histbox .zones span{border-left:1px solid #333}.histbox .zones span:first-child{border-left:0}
+.histbox.focus{border-color:var(--acc);box-shadow:0 0 0 2px rgba(240,162,58,.35),0 0 18px rgba(240,162,58,.25)}
+#hist{width:100%;height:72px;display:block}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+#lHead{display:flex;align-items:baseline;gap:10px}
+#lNo{font-size:12px;color:var(--acc);border:1px solid var(--acc);border-radius:3px;padding:0 6px;white-space:nowrap}
+#lTitle{font-size:20px;margin:0}
+.bubble{display:flex;gap:10px;align-items:flex-start}
+.ava{flex:none;width:46px;height:46px;border-radius:50%;background:#3b3128;display:flex;align-items:center;justify-content:center;font-size:28px;border:2px solid var(--acc)}
+.say{background:#fff8ea;color:#2a2116;border-radius:10px;padding:10px 12px;position:relative;font-size:14.5px;flex:1}
+.say p{margin:0 0 8px}.say p:last-child{margin:0}
+.say .who{font-size:11px;color:#8a7a62;margin-bottom:4px}
+.say:before{content:"";position:absolute;left:-7px;top:16px;border:7px solid transparent;border-right-color:#fff8ea;border-left:0}
+details.plain{background:var(--panel2);border-radius:6px;padding:8px 12px;font-size:14px}
+details.plain summary{cursor:pointer;color:var(--acc);font-weight:bold}
+details.plain div{margin-top:6px}
+.task{border-left:4px solid var(--acc);padding:6px 10px;background:#2e2a22;font-size:14px}
+.task b{color:var(--acc)}
+#actions{display:flex;flex-wrap:wrap;gap:8px}
+#actions:empty{display:none}
+.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;font-size:14px}
+.btn:hover{border-color:var(--acc)}
+.btn.on{background:#2f4a36;border-color:var(--ok);color:#cfe9d4}
+.btn.pri{background:var(--acc);color:#1a1a1a;border-color:var(--acc);font-weight:bold}
+.btn:disabled{opacity:.45;cursor:default}
+#sliders{display:flex;flex-direction:column;gap:4px}
+.sl{display:grid;grid-template-columns:7.5em 1fr 3.6em;align-items:center;gap:8px;padding:3px 0}
+.sl .nm{font-size:13.5px}
+.sl .val{font-size:13px;text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+.sl input{width:100%;accent-color:var(--acc)}
+.sl.grp{margin-top:6px}
+.sl.sealed{opacity:.75;cursor:pointer}
+.sl.sealed .bar{height:22px;border:1px dashed #6b4a4a;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#e9a19a;background:repeating-linear-gradient(45deg,#2a2020,#2a2020 6px,#2f2424 6px,#2f2424 12px)}
+.sl.sealed .val{color:#e9a19a;font-weight:bold}
+#verdict{border-radius:6px;padding:10px 12px;font-size:14px;background:var(--panel2);min-height:46px}
+#verdict.ok{background:#22382a;border:1px solid #3f7a4e}
+#verdict.ng{border:1px solid var(--line)}
+#verdict ul{margin:4px 0 0;padding-left:1.2em}
+#verdict li.ok{color:var(--ok)}#verdict li.ng{color:var(--ng)}
+.nav{display:flex;gap:8px;justify-content:space-between}
+.nav .btn{flex:1}
+footer{color:var(--mute);font-size:12px;text-align:center;padding:16px 16px 28px;border-top:1px solid var(--line);margin-top:10px}
+footer div{margin:2px 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#fff8ea;color:#2a2116;padding:10px 16px;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.5);opacity:0;transition:.25s;pointer-events:none;max-width:90vw;font-size:14px;z-index:9}
+#toast.show{opacity:1;transform:translateX(-50%)}
+.grad{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,10,12,.72)}
+.grad.show{display:flex}
+.grad .card{background:#fff8ea;color:#2a2116;border:6px double #b58a3c;padding:22px 30px;text-align:center;border-radius:4px;max-width:86%}
+.grad .card h2{margin:0 0 6px;font-size:26px;letter-spacing:.2em}
+.grad .card p{margin:4px 0;font-size:14px}
+.ava{position:relative}
+.ava .mood{position:absolute;bottom:-17px;left:50%;transform:translateX(-50%);font-size:10px;white-space:nowrap;color:var(--mute)}
+.ava .anger{position:absolute;top:-10px;right:-10px;font-size:18px;display:none}
+.ava.l1{border-color:#e0703a}.ava.l1 .mood{color:#e0903a}
+.ava.l2{border-color:#ff3b3b;animation:wob .35s infinite}.ava.l2 .anger{display:block}.ava.l2 .mood{color:#ff6b5b;font-weight:bold}
+@keyframes wob{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:20;opacity:0}
+#fx.flash{background:#fff;animation:fade 1.4s forwards}
+#fx.black{background:#000;animation:fade 2.2s forwards}
+#fx.orange{background:#ff8a1a;mix-blend-mode:multiply;animation:fade 2s forwards}
+#fx.blue{background:#3a7bff;mix-blend-mode:multiply;animation:fade 2s forwards}
+#fx.fog{background:rgba(235,238,242,.8);backdrop-filter:blur(6px);animation:fade 2.2s forwards}
+@keyframes fade{0%{opacity:1}55%{opacity:.92}100%{opacity:0}}
+body.shake{animation:shake .5s}
+@keyframes shake{0%,100%{transform:translate(0)}15%{transform:translate(-14px,6px)}30%{transform:translate(12px,-8px)}45%{transform:translate(-9px,4px)}60%{transform:translate(7px,-3px)}80%{transform:translate(-3px,2px)}}
+.stage.rainbow{animation:rainbow .9s linear 4}
+@keyframes rainbow{from{filter:hue-rotate(0) saturate(3)}to{filter:hue-rotate(360deg) saturate(3)}}
+.stage.blurfx{filter:blur(7px)}
+.stage.gray{filter:grayscale(1) contrast(1.15)}
+.stage{transition:filter .3s}
+#scold{position:fixed;left:50%;top:36%;transform:translate(-50%,-50%);z-index:23;pointer-events:none;opacity:0;width:92vw;text-align:center;font-size:clamp(22px,4.4vw,48px);font-weight:900;color:#fff;line-height:1.3;text-shadow:0 0 6px #c00,0 3px 0 #600,0 0 26px rgba(255,0,0,.7)}
+#scold small{display:block;font-size:.4em;margin-top:6px}
+#scold.show{animation:scold 2.8s forwards}
+@keyframes scold{0%{opacity:0;transform:translate(-50%,-50%) scale(2.4)}10%{opacity:1;transform:translate(-50%,-50%) scale(1)}14%{transform:translate(-50%,-50%) scale(1.07)}18%{transform:translate(-50%,-50%) scale(1)}82%{opacity:1}100%{opacity:0}}
+#tail{position:fixed;right:-22vw;bottom:-6vh;width:140vw;height:44vw;z-index:21;pointer-events:none;transform-origin:100% 50%;transform:rotate(-80deg);visibility:hidden}
+#tail.go{visibility:visible;animation:slap 1.3s cubic-bezier(.55,0,.35,1) forwards}
+@keyframes slap{0%{transform:rotate(-80deg)}37%{transform:rotate(16deg)}44%{transform:rotate(9deg)}62%{transform:rotate(11deg)}100%{transform:rotate(-85deg);visibility:hidden}}
+#beshi{position:fixed;left:50%;top:62%;z-index:24;pointer-events:none;opacity:0;font-size:clamp(40px,9vw,110px);font-weight:900;color:#ffd23a;-webkit-text-stroke:3px #5a2a00;transform:translate(-50%,-50%) rotate(-8deg)}
+#beshi.show{animation:beshi .9s forwards}
+@keyframes beshi{0%{opacity:1;transform:translate(-50%,-50%) rotate(-8deg) scale(.4)}20%{transform:translate(-50%,-50%) rotate(-8deg) scale(1.15)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(-8deg) scale(1)}}
+</style>
+<!-- アクセス解析（GoatCounter：Cookieなし・個人を特定しない） -->
+<script data-goatcounter="https://otototgz.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</head>
+<body>
+<header>
+  <h1>🦝 宇宙タヌキのRAW現像入門<small>#みんなで作ろうRAW現像入門 ― スライダーは怖くない</small></h1>
+  <nav id="steps"></nav>
+  <button class="btn" id="snd" title="効果音のオン／オフ" style="padding:4px 10px">🔊</button>
+</header>
+
+<main class="wrap">
+  <section class="viewer">
+    <div class="stage" id="stage">
+      <canvas id="cv" width="720" height="480"></canvas>
+      <span class="tag" id="tagB">撮って出し</span><span class="tag" id="tagA">現像後</span>
+      <div class="grad" id="grad"><div class="card">
+        <h2>卒 業 証 書</h2>
+        <p>あなたは基本スライダーとひと手間だけで写真を仕上げた。</p>
+        <p>もう未熟者ではないポン。……たぶん。</p>
+        <p style="margin-top:10px;font-size:12px;color:#8a7a62">宇宙タヌキ 🦝</p>
+        <button class="btn pri" id="gradClose" style="margin-top:12px">写真を見る</button>
+      </div></div>
+    </div>
+    <div id="verdict"></div>
+    <div class="tools">
+      <label><input type="checkbox" id="optCompare"> 比較（線をドラッグ）</label>
+      <label><input type="checkbox" id="optClip"> 白飛び・黒つぶれを表示</label>
+      <label id="zoomWrap"><input type="checkbox" id="optZoom"> 拡大</label>
+      <label id="maskWrap"><input type="checkbox" id="optMask"> マスクの範囲を表示</label>
+      <label id="spotWrap"><input type="checkbox" id="optSpots"> スポットを可視化</label>
+      <span class="sp"></span>
+      <span id="freeTools" hidden>
+        <button class="btn" id="btnLoad">📂 写真を読み込む</button>
+        <button class="btn" id="btnSave">💾 JPEGで保存</button>
+        <input type="file" id="file" accept="image/*" hidden>
+      </span>
+    </div>
+    <div class="histbox" id="histbox">
+      <div class="cap"><span>◀ 暗い</span><span>ヒストグラム（明るさの分布）</span><span>明るい ▶</span></div>
+      <canvas id="hist" width="600" height="110"></canvas>
+      <div class="zones"><span>黒</span><span>シャドウ</span><span>中間</span><span>ハイライト</span><span>白</span></div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div id="lHead"><span id="lNo"></span><h2 id="lTitle"></h2></div>
+    <div class="bubble"><div class="ava" id="ava">🦝<span class="anger">💢</span><span class="mood" id="mood">ご機嫌</span></div><div class="say" id="quote"></div></div>
+    <details class="plain" id="plainBox" open><summary>かみくだくと</summary><div id="plain"></div></details>
+    <div class="task" id="task"></div>
+    <div id="actions"></div>
+    <div id="sliders"></div>
+    <div class="nav">
+      <button class="btn" id="btnPrev">◀ 前へ</button>
+      <button class="btn" id="btnReset">↺ やり直す</button>
+      <button class="btn pri" id="btnNext">次へ ▶</button>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <div>格言：おとと（宇宙タヌキ）#みんなで作ろうRAW現像入門</div>
+  <div>※練習用の写真はプログラムで描いた疑似写真です。画像の処理はすべてブラウザ内で行われ、読み込んだ写真が外部に送信されることはありません。</div>
+  <div>※スライダーの効き方は実際の現像ソフトを簡略化したものです。考え方の練習用としてお使いください。</div>
+  <div>※アクセス数の集計に GoatCounter を使用しています（Cookie不使用・個人を特定する情報は収集しません）。</div>
+</footer>
+<div id="fx"></div>
+<div id="scold"></div>
+<div id="beshi">ベシィッ！</div>
+<div id="tail"><svg viewBox="0 0 1000 300" preserveAspectRatio="none" width="100%" height="100%">
+  <defs><clipPath id="tc"><path d="M1000,115 C800,70 520,8 250,30 C70,45 0,115 18,170 C40,240 170,285 340,272 C600,255 820,215 1000,190 Z"/></clipPath></defs>
+  <g clip-path="url(#tc)">
+    <rect width="1000" height="300" fill="#8b6d52"/>
+    <rect x="0" width="150" height="300" fill="#2e231b"/>
+    <rect x="290" width="80" height="300" fill="#3a2c22" transform="rotate(8 330 150)"/>
+    <rect x="520" width="70" height="300" fill="#3a2c22" transform="rotate(8 555 150)"/>
+    <rect x="740" width="55" height="300" fill="#3a2c22" transform="rotate(8 767 150)"/>
+  </g>
+  <path d="M1000,115 C800,70 520,8 250,30 C70,45 0,115 18,170 C40,240 170,285 340,272 C600,255 820,215 1000,190" fill="none" stroke="#2a1f17" stroke-width="6"/>
+</svg></div>
+<div id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ───────── 乱数・ノイズ ───────── */
+function rng(seed) {
+  return function () {
+    seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function makeNoise(seed) {
+  const r = rng(seed), P = new Float32Array(65536);
+  for (let i = 0; i < P.length; i++) P[i] = r();
+  const at = (x, y) => P[((y & 255) << 8) | (x & 255)];
+  const vn = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = at(xi, yi), b = at(xi + 1, yi), c = at(xi, yi + 1), d = at(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+  return (x, y, oct = 3) => { let s = 0, amp = .5, f = 1, n = 0; for (let o = 0; o < oct; o++) { s += amp * vn(x * f, y * f); n += amp; amp *= .5; f *= 2; } return s / n; };
+}
+const noise = makeNoise(7);
+function gaussGen(seed) {
+  const r = rng(seed); let spare = null;
+  return () => {
+    if (spare !== null) { const s = spare; spare = null; return s; }
+    let u = r() || 1e-9, v = r(); const m = Math.sqrt(-2 * Math.log(u));
+    spare = m * Math.sin(6.2831853 * v); return m * Math.cos(6.2831853 * v);
+  };
+}
+
+/* ───────── 色空間 ───────── */
+const S2L = new Float32Array(256);
+for (let i = 0; i < 256; i++) { const c = i / 255; S2L[i] = c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }
+const GL = new Float32Array(8194);
+for (let i = 0; i < 8194; i++) GL[i] = Math.pow(i / 2048, 1 / 2.2);
+const gam = x => { if (x <= 0) return 0; if (x < 4) { const f = x * 2048, i = f | 0; return GL[i] + (GL[i + 1] - GL[i]) * (f - i); } return Math.pow(x, 1 / 2.2); };
+
+function blur(src, W, H, r, passes) {
+  const a = Float32Array.from(src), t = new Float32Array(a.length), k = 1 / (2 * r + 1);
+  for (let p = 0; p < passes; p++) {
+    for (let y = 0; y < H; y++) {
+      const o = y * W; let s = 0;
+      for (let x = -r; x <= r; x++) s += a[o + clamp(x, 0, W - 1)];
+      for (let x = 0; x < W; x++) { t[o + x] = s * k; s += a[o + Math.min(x + r + 1, W - 1)] - a[o + Math.max(x - r, 0)]; }
+    }
+    for (let x = 0; x < W; x++) {
+      let s = 0;
+      for (let y = -r; y <= r; y++) s += t[clamp(y, 0, H - 1) * W + x];
+      for (let y = 0; y < H; y++) { a[y * W + x] = s * k; s += t[Math.min(y + r + 1, H - 1) * W + x] - t[Math.max(y - r, 0) * W + x]; }
+    }
+  }
+  return a;
+}
+const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+/* ───────── 疑似写真：風景（A） ───────── */
+function sceneA() {
+  const W = 720, H = 480;
+  const c = mkCanvas(W, H), x = c.getContext('2d');
+  const hdrC = mkCanvas(W, H), hx = hdrC.getContext('2d');
+  const shC = mkCanvas(W, H), sx = shC.getContext('2d');
+  const txC = mkCanvas(W, H), tx = txC.getContext('2d');
+  for (const k of [hx, sx, tx]) { k.fillStyle = '#000'; k.fillRect(0, 0, W, H); }
+  const ell = (ctx, cx, cy, rx, ry, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, 7); ctx.fill(); };
+
+  let g = x.createLinearGradient(0, 0, 0, 300);
+  g.addColorStop(0, '#3a6dbf'); g.addColorStop(1, '#bfd6ec');
+  x.fillStyle = g; x.fillRect(0, 0, W, 300);
+  // 太陽
+  g = x.createRadialGradient(610, 58, 0, 610, 58, 95);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(.22, '#fffbea'); g.addColorStop(1, 'rgba(255,250,232,0)');
+  x.fillStyle = g; x.fillRect(500, 0, 220, 170);
+  g = hx.createRadialGradient(610, 58, 0, 610, 58, 55);
+  g.addColorStop(0, '#fff'); g.addColorStop(1, '#000');
+  hx.fillStyle = g; hx.fillRect(540, 0, 140, 120);
+  // 雲
+  const cloud = (cx, cy, s, hdr) => {
+    const bl = [[0,0,38],[-40,8,28],[40,6,30],[-20,-14,26],[22,-16,24],[-64,16,18],[66,14,20]];
+    x.fillStyle = '#c3ccd8'; for (const [a, b, r] of bl) { x.beginPath(); x.arc(cx + a * s, cy + b * s + 7 * s, r * s, 0, 7); x.fill(); }
+    x.fillStyle = '#f5f6f8'; for (const [a, b, r] of bl) { x.beginPath(); x.arc(cx + a * s, cy + b * s, r * s * .94, 0, 7); x.fill(); }
+    hx.fillStyle = `rgb(${hdr},${hdr},${hdr})`; for (const [a, b, r] of bl) { hx.beginPath(); hx.arc(cx + a * s, cy + b * s - 2 * s, r * s * .85, 0, 7); hx.fill(); }
+  };
+  cloud(220, 92, 1.45, 170); cloud(470, 60, .8, 120); cloud(60, 160, .6, 90);
+  // 山
+  x.fillStyle = '#8b9cb3'; x.beginPath(); x.moveTo(0, 310);
+  for (let i = 0; i <= W; i += 6) x.lineTo(i, 238 + (noise(i / 170, 1.3) - .5) * 110);
+  x.lineTo(W, 310); x.fill();
+  x.fillStyle = '#5d7e57'; x.beginPath(); x.moveTo(0, 310);
+  for (let i = 0; i <= W; i += 6) x.lineTo(i, 278 + (noise(i / 120, 5.1) - .5) * 50);
+  x.lineTo(W, 310); x.fill();
+  // 草原
+  g = x.createLinearGradient(0, 288, 0, 480);
+  g.addColorStop(0, '#88ae55'); g.addColorStop(1, '#3e6d24');
+  x.fillStyle = g; x.fillRect(0, 288, W, 192);
+  tx.fillStyle = '#d0d0d0'; tx.fillRect(0, 270, W, 210);
+  // 道
+  x.fillStyle = '#cbb690'; x.beginPath(); x.moveTo(290, 480); x.lineTo(480, 480); x.lineTo(394, 292); x.lineTo(382, 292); x.fill();
+  tx.fillStyle = '#707070'; tx.beginPath(); tx.moveTo(290, 480); tx.lineTo(480, 480); tx.lineTo(394, 292); tx.lineTo(382, 292); tx.fill();
+  // 木
+  x.fillStyle = '#4b3627'; x.fillRect(598, 190, 28, 190);
+  for (const [cx, cy, r, col] of [[612,170,72,'#2c552a'],[556,206,52,'#2f5a2c'],[668,206,58,'#2c552a'],[614,118,56,'#336230'],[590,150,40,'#3c7036'],[640,140,36,'#3c7036']]) {
+    ell(x, cx, cy, r, r * .9, col); ell(tx, cx, cy, r, r * .9, '#b0b0b0');
+  }
+  // 木陰（ここが暗く沈む）
+  sx.filter = 'blur(12px)';
+  ell(sx, 598, 398, 176, 72, '#ffffff');
+  ell(sx, 612, 300, 26, 90, '#a0a0a0');
+  sx.filter = 'none';
+  // ベンチ
+  x.fillStyle = '#9b6b43'; x.fillRect(498, 362, 96, 9); x.fillRect(498, 340, 96, 7);
+  x.fillStyle = '#6e4a2e'; x.fillRect(504, 371, 6, 24); x.fillRect(582, 371, 6, 24); x.fillRect(504, 347, 5, 15); x.fillRect(583, 347, 5, 15);
+  // 木陰のタヌキ
+  const s = 1.15, tX = 648, tY = 382;
+  ell(x, tX + 24 * s, tY + 34 * s, 15 * s, 8 * s, '#6b5948');
+  x.fillStyle = '#3a2f27'; x.fillRect(tX + 28 * s, tY + 27 * s, 3 * s, 14 * s); x.fillRect(tX + 33 * s, tY + 28 * s, 3 * s, 12 * s);
+  ell(x, tX, tY + 18 * s, 22 * s, 26 * s, '#7d6a58');
+  ell(x, tX, tY + 22 * s, 12 * s, 15 * s, '#b9a78f');
+  ell(x, tX - 13 * s, tY - 26 * s, 6 * s, 6 * s, '#3a2f27'); ell(x, tX + 13 * s, tY - 26 * s, 6 * s, 6 * s, '#3a2f27');
+  ell(x, tX, tY - 12 * s, 20 * s, 17 * s, '#8a7764');
+  ell(x, tX - 8 * s, tY - 12 * s, 8 * s, 6 * s, '#2e2620'); ell(x, tX + 8 * s, tY - 12 * s, 8 * s, 6 * s, '#2e2620');
+  ell(x, tX, tY - 3 * s, 8 * s, 6 * s, '#e6dccb');
+  ell(x, tX, tY - 7 * s, 2.6 * s, 2.2 * s, '#1a1410');
+  ell(x, tX - 8 * s, tY - 13 * s, 2.6 * s, 2.6 * s, '#0d0b09'); ell(x, tX + 8 * s, tY - 13 * s, 2.6 * s, 2.6 * s, '#0d0b09');
+  ell(x, tX - 7.3 * s, tY - 13.8 * s, .9 * s, .9 * s, '#ffffff'); ell(x, tX + 8.7 * s, tY - 13.8 * s, .9 * s, .9 * s, '#ffffff');
+  // 白い看板
+  x.fillStyle = '#6b5a48'; x.fillRect(120, 296, 8, 120);
+  x.fillStyle = '#4a4a4a'; x.fillRect(68, 238, 114, 62);
+  x.fillStyle = '#f2f2ee'; x.fillRect(71, 241, 108, 56);
+  x.fillStyle = '#2f2f2f'; x.font = 'bold 19px sans-serif'; x.textAlign = 'center'; x.fillText('現像中', 125, 289);
+  // 人（赤い上着）
+  x.fillStyle = '#26324a'; x.fillRect(318, 360, 11, 62); x.fillRect(333, 360, 11, 62);
+  x.fillStyle = '#2a2a2a'; x.fillRect(316, 418, 14, 6); x.fillRect(332, 418, 14, 6);
+  x.fillStyle = '#c23a2e'; x.beginPath(); x.roundRect(311, 300, 40, 66, 9); x.fill();
+  x.fillRect(303, 306, 9, 46); x.fillRect(350, 306, 9, 46);
+  ell(x, 307, 354, 5, 6, '#e2ad8c'); ell(x, 355, 354, 5, 6, '#e2ad8c');
+  ell(x, 331, 284, 15, 17, '#e2ad8c');
+  x.fillStyle = '#2a1c14'; x.beginPath(); x.ellipse(331, 278, 16, 12, 0, Math.PI, 0); x.fill();
+  tx.fillStyle = '#909090'; tx.fillRect(300, 270, 62, 160);
+  // 空のマスク（「空を選択」用）：空を白、山・木・看板・人を黒で抜く
+  const skC = mkCanvas(W, H), kx = skC.getContext('2d');
+  kx.fillStyle = '#000'; kx.fillRect(0, 0, W, H);
+  kx.fillStyle = '#fff'; kx.fillRect(0, 0, W, 300);
+  kx.fillStyle = '#000'; kx.beginPath(); kx.moveTo(0, 310);
+  for (let i = 0; i <= W; i += 6) kx.lineTo(i, 238 + (noise(i / 170, 1.3) - .5) * 110);
+  kx.lineTo(W, 310); kx.fill();
+  kx.fillRect(598, 190, 28, 190);
+  for (const [cx, cy, r] of [[612,170,72],[556,206,52],[668,206,58],[614,118,56],[590,150,40],[640,140,36]]) ell(kx, cx, cy, r + 1, r * .9 + 1, '#000');
+  kx.fillRect(66, 236, 118, 66); kx.fillRect(300, 262, 62, 40);
+  const out = buildRadiance(c, hdrC, shC, txC, { amp: .28, scale: 2.2, hdr: .6, shade: .975 });
+  const kc = mkCanvas(W, H), kk = kc.getContext('2d'); kk.filter = 'blur(2px)'; kk.drawImage(skC, 0, 0);
+  const kd = kk.getImageData(0, 0, W, H).data;
+  out.sky = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) out.sky[i] = kd[i * 4] / 255;
+  return out;
+}
+
+/* ───────── 疑似写真：人物（B） ───────── */
+function sceneB() {
+  const W = 720, H = 480;
+  const c = mkCanvas(W, H), x = c.getContext('2d');
+  const txC = mkCanvas(W, H), tx = txC.getContext('2d');
+  tx.fillStyle = '#000'; tx.fillRect(0, 0, W, H);
+  const ell = (ctx, cx, cy, rx, ry, col, rot = 0) => { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, rot, 0, 7); ctx.fill(); };
+  let g = x.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#71806b'); g.addColorStop(1, '#8c8a76');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  // ぼけた花（地味な色）
+  const r = rng(3);
+  x.filter = 'blur(9px)';
+  for (let i = 0; i < 46; i++) {
+    const px = r() * W, py = r() * H * .85, rad = 18 + r() * 34, hue = [350, 20, 45, 200, 280, 130, 330][i % 7];
+    x.globalAlpha = .55 + r() * .3;
+    ell(x, px, py, rad, rad, `hsl(${hue},${30 + r() * 12}%,${56 + r() * 14}%)`);
+  }
+  x.globalAlpha = 1; x.filter = 'none';
+  // 髪（後ろ）
+  ell(x, 360, 200, 118, 132, '#2b1e18');
+  x.fillRect(244, 200, 232, 200);
+  // 衣装（コスプレ）
+  ell(x, 360, 520, 230, 150, '#6a5a8c');
+  x.fillStyle = '#b59a55'; x.beginPath(); x.moveTo(250, 420); x.lineTo(360, 480); x.lineTo(470, 420); x.lineTo(470, 436); x.lineTo(360, 496); x.lineTo(250, 436); x.fill();
+  ell(x, 360, 452, 13, 13, '#a8485a');
+  // 首・顔
+  x.fillStyle = '#d29a7b'; x.fillRect(328, 290, 64, 90);
+  ell(x, 360, 215, 82, 102, '#dea788');
+  ell(tx, 360, 215, 82, 102, '#ffffff'); tx.fillStyle = '#ffffff'; tx.fillRect(328, 290, 64, 90);
+  ell(x, 278, 222, 12, 20, '#d39b7c'); ell(x, 442, 222, 12, 20, '#d39b7c');
+  // 前髪
+  x.fillStyle = '#2b1e18'; x.beginPath(); x.moveTo(272, 190); x.quadraticCurveTo(300, 92, 360, 100); x.quadraticCurveTo(430, 96, 450, 196);
+  x.quadraticCurveTo(420, 140, 380, 150); x.quadraticCurveTo(350, 122, 330, 152); x.quadraticCurveTo(300, 140, 272, 190); x.fill();
+  ell(tx, 360, 140, 96, 52, '#707070');
+  // 目・眉・鼻・口
+  for (const sx of [-1, 1]) {
+    ell(x, 360 + sx * 34, 214, 19, 9, '#f6efe9');
+    ell(x, 360 + sx * 34, 214, 8.5, 8.5, '#4a3324');
+    ell(x, 360 + sx * 34, 214, 4, 4, '#140d09');
+    ell(x, 360 + sx * 31, 211, 2, 2, '#ffffff');
+    x.strokeStyle = '#3a271d'; x.lineWidth = 4; x.beginPath(); x.moveTo(360 + sx * 18, 192); x.quadraticCurveTo(360 + sx * 36, 182, 360 + sx * 54, 190); x.stroke();
+    ell(x, 360 + sx * 46, 250, 18, 10, 'rgba(214,120,110,.35)');
+  }
+  x.strokeStyle = '#b98169'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(360, 222); x.quadraticCurveTo(352, 250, 362, 256); x.stroke();
+  ell(x, 360, 280, 20, 7, '#b8645e');
+  // 肌のアラ（テクスチャで消える）
+  const rr = rng(9);
+  for (let i = 0; i < 140; i++) {
+    const a = rr() * 6.283, d = Math.sqrt(rr()), px = 360 + Math.cos(a) * d * 72, py = 222 + Math.sin(a) * d * 84;
+    if (Math.abs(py - 214) < 12 && Math.abs(Math.abs(px - 360) - 34) < 22) continue;
+    ell(x, px, py, .8 + rr() * 1.4, .8 + rr() * 1.4, `rgba(150,80,60,${.12 + rr() * .2})`);
+  }
+  return buildRadiance(c, null, null, txC, { amp: .32, scale: 1.4, hdr: 0, shade: 0 });
+}
+
+/* 描いた絵 → 光の量（リニア） */
+function buildRadiance(c, hdrC, shC, txC, o) {
+  const W = c.width, H = c.height, n = W * H;
+  const d = c.getContext('2d').getImageData(0, 0, W, H).data;
+  const hd = hdrC && hdrC.getContext('2d').getImageData(0, 0, W, H).data;
+  const sd = shC && shC.getContext('2d').getImageData(0, 0, W, H).data;
+  const td = txC && txC.getContext('2d').getImageData(0, 0, W, H).data;
+  const R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n);
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+    const j = i * 4;
+    let f = 1;
+    if (hd) f *= 1 + o.hdr * hd[j] / 255;
+    if (sd) f *= 1 - o.shade * sd[j] / 255;
+    if (td && td[j]) f *= 1 + (td[j] / 255) * o.amp * (noise(x / o.scale, y / o.scale, 2) - .5) * 2;
+    R[i] = S2L[d[j]] * f; G[i] = S2L[d[j + 1]] * f; B[i] = S2L[d[j + 2]] * f;
+  }
+  return { W, H, R, G, B };
+}
+
+/* カメラ：露出不足・色かぶり・フレア・ノイズ・レンズのクセを乗せて「撮って出し」にする */
+function bilinear(A, W, H, x, y) {
+  x = clamp(x, 0, W - 1.001); y = clamp(y, 0, H - 1.001);
+  const xi = x | 0, yi = y | 0, fx = x - xi, fy = y - yi, i = yi * W + xi;
+  return (A[i] * (1 - fx) + A[i + 1] * fx) * (1 - fy) + (A[i + W] * (1 - fx) + A[i + W + 1] * fx) * fy;
+}
+function camera(rad, o) {
+  const { W, H } = rad, n = W * H;
+  const R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n);
+  const k = Math.pow(2, o.ev || 0), cast = o.cast || [1, 1, 1], gs = gaussGen(o.seed || 1);
+  const veil = o.veil || 0, glare = o.glare || 0, ns = o.noise || 0, sun = o.sun || [610, 58];
+  // 色ノイズのもと（少しにじんだ赤・青のまだら）
+  let cr = null, cb = null;
+  if (ns) {
+    cr = new Float32Array(n); cb = new Float32Array(n);
+    for (let i = 0; i < n; i++) { cr[i] = gs(); cb[i] = gs(); }
+    cr = blur(cr, W, H, 1, 1); cb = blur(cb, W, H, 1, 1);
+  }
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+    let r = rad.R[i], g = rad.G[i], b = rad.B[i];
+    if (veil) { r = r * (1 - veil) + veil * .82; g = g * (1 - veil) + veil * .86; b = b * (1 - veil) + veil * .93; }
+    if (glare) { const dx = x - sun[0], dy = y - sun[1], gl = glare * Math.exp(-Math.sqrt(dx * dx + dy * dy) / 250); r += gl; g += gl * .93; b += gl * .8; }
+    r *= k * cast[0]; g *= k * cast[1]; b *= k * cast[2];
+    if (ns) {
+      const lum = Math.max(.2126 * r + .7152 * g + .0722 * b, 0), a = (.0009 + .008 * Math.sqrt(lum)) * ns;
+      const nl = gs() * a, ca = a * 1.8;
+      r += nl + cr[i] * ca; g += nl - (cr[i] + cb[i]) * ca * .35; b += nl + cb[i] * ca;
+    }
+    R[i] = r; G[i] = g; B[i] = b;
+  }
+  const Lg = new Float32Array(n);
+  for (let i = 0; i < n; i++) Lg[i] = gam(.2126 * R[i] + .7152 * G[i] + .0722 * B[i]);
+  const s1 = blur(Lg, W, H, 2, 2), l1 = blur(Lg, W, H, 14, 2);
+  const dS = new Float32Array(n), dL = new Float32Array(n);
+  for (let i = 0; i < n; i++) { dS[i] = Lg[i] - s1[i]; dL[i] = Lg[i] - l1[i]; }
+  const mins = [];
+  for (let i = 0; i < n; i += 5) mins.push(Math.min(R[i], G[i], B[i]));
+  mins.sort((a, b) => a - b);
+  const haze = Math.max(mins[Math.floor(mins.length * .01)], 0);
+  const out = {
+    W, H, R, G, B, dS, dL, haze, raw: o, sky: rad.sky || null,
+    BR: blur(R, W, H, 1, 2), BG: blur(G, W, H, 1, 2), BB: blur(B, W, H, 1, 2),
+    CR: blur(R, W, H, 3, 2), CG: blur(G, W, H, 3, 2), CB: blur(B, W, H, 3, 2),
+  };
+  // レンズのクセ：周辺減光・倍率色収差・紫フリンジ
+  const cx = W / 2, cy = H / 2, hd = Math.hypot(cx, cy);
+  if (o.vig) {
+    out.vigF = new Float32Array(n);
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) out.vigF[i] = 1 - o.vig * smooth(.3, 1.02, Math.hypot(x - cx, y - cy) / hd);
+  }
+  if (o.ca) {
+    out.Rca = new Float32Array(n); out.Bca = new Float32Array(n);
+    const kR = 1 + o.ca / hd, kB = 1 - o.ca / hd;
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+      out.Rca[i] = bilinear(R, W, H, cx + (x - cx) / kR, cy + (y - cy) / kR);
+      out.Bca[i] = bilinear(B, W, H, cx + (x - cx) / kB, cy + (y - cy) / kB);
+    }
+  }
+  if (o.fringe) {
+    const hm = new Float32Array(n);
+    for (let i = 0; i < n; i++) hm[i] = smooth(.8, .95, gam(Math.max(.2126 * R[i] + .7152 * G[i] + .0722 * B[i], 0) * 2));
+    const bh = blur(hm, W, H, 3, 2);
+    out.fr = new Float32Array(n);
+    for (let i = 0; i < n; i++) out.fr[i] = Math.max(0, bh[i] - hm[i]) * o.fringe * .16;
+  }
+  return out;
+}
+
+/* ───────── 現像 ───────── */
+const KEYS = ['lensProfile','caFix','defringe','temp','tint','exposure','contrast','highlights','shadows','whites','blacks','texture','clarity','dehaze','vibrance','saturation','hOr','sOr','lOr','hBl','sBl','lBl','nr','cnr','mExp'];
+const ZERO = () => ({ ...Object.fromEntries(KEYS.map(k => [k, 0])), cv0: 0, cv1: .25, cv2: .5, cv3: .75, cv4: 1 });
+/* トーンカーブ：5点（横位置固定）を滑らかに結ぶ（単調3次補間） */
+const CURVE_X = [0, .25, .5, .75, 1];
+const curveYs = S => [S.cv0, S.cv1, S.cv2, S.cv3, S.cv4];
+const curveOn = S => S.cv0 !== 0 || S.cv1 !== .25 || S.cv2 !== .5 || S.cv3 !== .75 || S.cv4 !== 1;
+function curveLUT(ys) {
+  const xs = CURVE_X, d = [], m = [];
+  for (let i = 0; i < 4; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
+  m[0] = d[0]; m[4] = d[3];
+  for (let i = 1; i < 4; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (let i = 0; i < 4; i++) {
+    if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
+    if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+  }
+  const L = new Float32Array(1026);
+  for (let k = 0; k <= 1025; k++) {
+    const x = Math.min(k / 1024, 1), i = Math.min(3, Math.floor(x / .25)), h = .25, t = (x - xs[i]) / h, t2 = t * t, t3 = t2 * t;
+    L[k] = (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * m[i + 1];
+  }
+  return L;
+}
+const SL = {
+  lensProfile: { nm: 'プロファイル補正を使用', type: 'check' },
+  caFix:      { nm: '色収差を除去', type: 'check' },
+  defringe:   { nm: 'フリンジ除去（紫）', min: 0, max: 20 },
+  temp:       { nm: '色温度',     min: -100, max: 100 },
+  tint:       { nm: '色かぶり補正', min: -100, max: 100 },
+  exposure:   { nm: '露光量',     min: -3, max: 3, step: .05, fmt: v => (v > 0 ? '+' : '') + v.toFixed(2) },
+  contrast:   { nm: 'コントラスト', min: -100, max: 100 },
+  highlights: { nm: 'ハイライト',  min: -100, max: 100 },
+  shadows:    { nm: 'シャドウ',    min: -100, max: 100 },
+  whites:     { nm: '白レベル',    min: -100, max: 100 },
+  blacks:     { nm: '黒レベル',    min: -100, max: 100 },
+  texture:    { nm: 'テクスチャ',  min: -100, max: 100 },
+  clarity:    { nm: '明瞭度',     min: -100, max: 100 },
+  dehaze:     { nm: 'かすみの除去', min: -100, max: 100 },
+  vibrance:   { nm: '自然な彩度',  min: -100, max: 100 },
+  saturation: { nm: '彩度',       min: -100, max: 100 },
+  hOr:        { nm: 'オレンジ 色相', min: -100, max: 100 },
+  sOr:        { nm: 'オレンジ 彩度', min: -100, max: 100 },
+  lOr:        { nm: 'オレンジ 輝度', min: -100, max: 100 },
+  hBl:        { nm: 'ブルー 色相',  min: -100, max: 100 },
+  sBl:        { nm: 'ブルー 彩度',  min: -100, max: 100 },
+  lBl:        { nm: 'ブルー 輝度',  min: -100, max: 100 },
+  nr:         { nm: 'ノイズ軽減（輝度）', min: 0, max: 100 },
+  cnr:        { nm: 'カラーノイズ軽減', min: 0, max: 100 },
+  mExp:       { nm: 'マスク：露光量', min: -3, max: 3, step: .05, fmt: v => (v > 0 ? '+' : '') + v.toFixed(2) },
+};
+const SEAL_MSG = {
+  contrast: '封印してやる！『コントラスト』なんて必要ねぇ！ ― 白レベルと黒レベルでメリハリをつけろ。',
+  saturation: '普通の『彩度』にももう用はねぇ！ ― 色は「自然な彩度」で。',
+  dehaze: '『かすみの除去』も必要ねぇや。 ― 現場でレンズフードを付けろ！',
+  tint: '誰が『色かぶり』なんか……テメェなんか恐かねぇ！！ ― まずは色温度だけで十分。',
+};
+const hueBand = (h, c, w) => { let d = Math.abs(h - c); if (d > 180) d = 360 - d; return d >= w ? 0 : smooth(0, 1, 1 - d / w); };
+
+/* o: { dust: Float32Array|null, mask: bool } */
+function develop(B, S, img, disp, clipView, o = {}) {
+  const n = B.W * B.H, d = img.data;
+  const ev = Math.pow(2, S.exposure), evg = Math.pow(ev, 1 / 2.2);
+  const kr = Math.exp(.0055 * S.temp + .0015 * S.tint), kg = Math.exp(-.004 * S.tint), kb = Math.exp(-.0055 * S.temp + .0015 * S.tint);
+  const nrA = Math.min(.95, S.nr / 55), detK = 1 - nrA * .9, cnrA = Math.min(1, S.cnr / 35);
+  const dh = S.dehaze / 100, hz = B.haze * ev * 1.1;
+  const tex = S.texture / 100, cla = S.clarity / 100, C = S.contrast / 100;
+  const Hh = S.highlights / 100, Sh = S.shadows / 100, Wh = S.whites / 100, Bl = S.blacks / 100;
+  const sat = S.saturation / 100, vib = S.vibrance / 100;
+  const hsl = S.hOr || S.sOr || S.lOr || S.hBl || S.sBl || S.lBl;
+  const Rs = B.Rca && !S.caFix ? B.Rca : B.R, Bs = B.Bca && !S.caFix ? B.Bca : B.B;
+  const vig = B.vigF && !S.lensProfile ? B.vigF : null;
+  const fr = B.fr || null, frK = 1 - clamp(S.defringe / 10, 0, 1);
+  const dust = o.dust || null, sky = o.mask && B.sky ? B.sky : null, mk = S.mExp;
+  const hist = [new Uint32Array(128), new Uint32Array(128), new Uint32Array(128)];
+  const lut = curveOn(S) ? curveLUT(curveYs(S)) : null;
+  let hi = 0, lo = 0;
+  for (let i = 0; i < n; i++) {
+    let r = Rs[i], g = B.G[i], b = Bs[i];
+    if (nrA > 0) { r += (B.BR[i] - r) * nrA; g += (B.BG[i] - g) * nrA; b += (B.BB[i] - b) * nrA; }
+    if (cnrA > 0) {
+      const L = .2126 * r + .7152 * g + .0722 * b, cl = .2126 * B.CR[i] + .7152 * B.CG[i] + .0722 * B.CB[i] + 1e-5, q = L / cl;
+      r += (B.CR[i] * q - r) * cnrA; g += (B.CG[i] * q - g) * cnrA; b += (B.CB[i] * q - b) * cnrA;
+    }
+    if (fr && fr[i] > 0) { const f = fr[i] * frK; r += f * .55; g += f * .03; b += f; }
+    if (vig) { r *= vig[i]; g *= vig[i]; b *= vig[i]; }
+    if (dust) { r *= dust[i]; g *= dust[i]; b *= dust[i]; }
+    let e = ev;
+    if (sky && mk) e *= Math.pow(2, mk * sky[i]);
+    r *= kr * e; g *= kg * e; b *= kb * e;
+    if (dh > 0) {
+      const h = Math.min(hz * dh, .6), q = 1 / (1 - h);
+      r = (r - h) * q; g = (g - h) * q; b = (b - h) * q;
+      if (r < 0) r = 0; if (g < 0) g = 0; if (b < 0) b = 0;
+    } else if (dh < 0) {
+      const h = -dh * .35; r = r * (1 - h) + h * .8; g = g * (1 - h) + h * .82; b = b * (1 - h) + h * .86;
+    }
+    let R1 = gam(r), G1 = gam(g), B1 = gam(b);
+    const l0 = .2126 * R1 + .7152 * G1 + .0722 * B1;
+    let l = l0;
+    if (tex) l += tex * 1.7 * B.dS[i] * evg * detK;
+    if (cla) l += cla * 1.0 * B.dL[i] * evg * (1 - .6 * Math.abs(2 * clamp(l, 0, 1) - 1));
+    if (C) l = .5 + (l - .5) * (1 + C * .6);
+    if (Hh) l += Hh * .55 * smooth(.5, 1.15, l);
+    if (Sh) { const ms = 1 - smooth(0, .55, l); l += Sh > 0 ? Sh * ms * Math.min(.32, l * 2.4) : Sh * .2 * ms * l * 2; }
+    if (l < 0) l = 0;
+    if (l0 > .004) { const q = l / l0; R1 *= q; G1 *= q; B1 *= q; }
+    else { const a = l - l0; R1 += a; G1 += a; B1 += a; }
+    if (Wh || Bl) {
+      // RGBそれぞれにかけるので、黒を下げると色が濃く、黒を上げると色が薄くなる（実際の現像ソフトと同じ性質）
+      const lv = v => { let o = v + Wh * .22 * smooth(.3, 1, v) + Bl * .16 * (1 - smooth(0, .4, v)); return o < 0 ? 0 : o; };
+      R1 = lv(R1); G1 = lv(G1); B1 = lv(B1);
+    }
+    if (lut) {
+      const f = v => { if (v <= 0) return lut[0]; if (v >= 1) return lut[1024] + (v - 1); const t = v * 1024, k = t | 0; return lut[k] + (lut[k + 1] - lut[k]) * (t - k); };
+      R1 = f(R1); G1 = f(G1); B1 = f(B1);
+    }
+    if (sat || vib) {
+      const mx = Math.max(R1, G1, B1), mn = Math.min(R1, G1, B1), cc = mx > 1e-4 ? (mx - mn) / mx : 0;
+      let skin = 0;
+      if (R1 > G1 && G1 > B1 && mx - mn > 1e-3) { const hh = (G1 - B1) / (mx - mn); skin = smooth(.12, .26, hh) * (1 - smooth(.6, .75, hh)); }
+      const f = (1 + sat) * (1 + vib * (vib > 0 ? 1.4 : 1) * (1 - cc) * (1 - .88 * skin));
+      const gy = .2126 * R1 + .7152 * G1 + .0722 * B1;
+      R1 = gy + (R1 - gy) * f; G1 = gy + (G1 - gy) * f; B1 = gy + (B1 - gy) * f;
+    }
+    if (hsl) {
+      const mx = Math.max(R1, G1, B1), mn = Math.min(R1, G1, B1), dl = mx - mn;
+      if (dl > 1e-4 && mx > 0) {
+        let h = mx === R1 ? ((G1 - B1) / dl) % 6 : mx === G1 ? (B1 - R1) / dl + 2 : (R1 - G1) / dl + 4;
+        h *= 60; if (h < 0) h += 360;
+        const wO = hueBand(h, 28, 30), wB = hueBand(h, 215, 42);
+        if (wO || wB) {
+          let s = dl / mx, v = mx;
+          h += (S.hOr * wO + S.hBl * wB) * .3; h = (h % 360 + 360) % 360;
+          s = clamp(s * (1 + (S.sOr * wO + S.sBl * wB) / 100), 0, 1);
+          v *= 1 + (S.lOr * wO + S.lBl * wB) / 100 * .45;
+          const c = v * s, hp = h / 60, xx = c * (1 - Math.abs(hp % 2 - 1)), m = v - c;
+          const [a1, a2, a3] = hp < 1 ? [c, xx, 0] : hp < 2 ? [xx, c, 0] : hp < 3 ? [0, c, xx] : hp < 4 ? [0, xx, c] : hp < 5 ? [xx, 0, c] : [c, 0, xx];
+          R1 = a1 + m; G1 = a2 + m; B1 = a3 + m;
+        }
+      }
+    }
+    const j = i * 3; disp[j] = R1; disp[j + 1] = G1; disp[j + 2] = B1;
+    const isHi = R1 >= .999 || G1 >= .999 || B1 >= .999, isLo = R1 < .012 && G1 < .012 && B1 < .012;
+    if (isHi) hi++; if (isLo) lo++;
+    hist[0][clamp(R1 * 127, 0, 127) | 0]++; hist[1][clamp(G1 * 127, 0, 127) | 0]++; hist[2][clamp(B1 * 127, 0, 127) | 0]++;
+    const k = i * 4;
+    if (clipView && isHi) { d[k] = 255; d[k + 1] = 30; d[k + 2] = 60; }
+    else if (clipView && isLo) { d[k] = 20; d[k + 1] = 90; d[k + 2] = 255; }
+    else { d[k] = R1 * 255 + .5; d[k + 1] = G1 * 255 + .5; d[k + 2] = B1 * 255 + .5; }
+    d[k + 3] = 255;
+  }
+  return { hist, hi: hi / n, lo: lo / n };
+}
+
+function region(B, disp, rc) {
+  const x0 = Math.round(rc[0] * B.W), x1 = Math.round(rc[2] * B.W), y0 = Math.round(rc[1] * B.H), y1 = Math.round(rc[3] * B.H);
+  let r = 0, g = 0, b = 0, c = 0, l2 = 0, cnt = 0, hi = 0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const j = (y * B.W + x) * 3, R1 = disp[j], G1 = disp[j + 1], B1 = disp[j + 2];
+    const l = .2126 * R1 + .7152 * G1 + .0722 * B1;
+    r += R1; g += G1; b += B1; l2 += l * l; c += Math.max(R1, G1, B1) - Math.min(R1, G1, B1); cnt++;
+    if (R1 >= .999 || G1 >= .999 || B1 >= .999) hi++;
+  }
+  r /= cnt; g /= cnt; b /= cnt; c /= cnt;
+  const l = .2126 * r + .7152 * g + .0722 * b;
+  return { r, g, b, l, c, sd: Math.sqrt(Math.max(l2 / cnt - l * l, 0)), hi: hi / cnt };
+}
+
+/* ───────── シーン設定 ───────── */
+const RAW_A = { scene: 'A', ev: -1, cast: [.8, 1, 1.25], veil: .008, noise: 1, seed: 11 };
+const LENS_A = { ...RAW_A, vig: .6, ca: 2.4, fringe: 1 };
+const REG_A = {
+  sign: [.12, .51, .23, .535], subject: [.44, .58, .48, .75], cloud: [.27, .16, .35, .21],
+  shadow: [.83, .75, .96, .87], flat: [.66, .82, .70, .86], all: [0, 0, 1, 1], sky: [.02, .03, .14, .16], face: [.448, .575, .472, .60],
+};
+const REG_B = { face: [.42, .47, .46, .52], face2: [.54, .47, .58, .52], bg: [.02, .04, .24, .40], bg2: [.78, .04, .98, .40] };
+/* 自動補正：平均的にそこそこ。ただし木陰が明るすぎ・少し明るめ（直す余地を残す） */
+const AUTO_A = { temp: 40, exposure: 1.2, highlights: -55, shadows: 75, whites: 10, blacks: -10, texture: 0, clarity: 0, vibrance: 15, nr: 25, cnr: 30 };
+const GOOD_A = { temp: 45, exposure: 1, whites: 15, blacks: -15, highlights: -45, shadows: 50, nr: 30, cnr: 35, vibrance: 25 };
+const hazeOpts = a => ({ ...RAW_A, veil: .008 + (a.wipe ? 0 : .2) + (a.step ? 0 : .03), glare: (a.hood ? 0 : .32) + (a.step ? 0 : .22) });
+/* センサーのゴミ [x, y, 半径, 濃さ] */
+const DUST = [[150, 40, 7, .24], [300, 186, 6, .26], [455, 122, 8, .2], [505, 160, 5, .3], [90, 205, 6, .13], [700, 100, 7, .11]];
+const PROTECT = [[296, 258, 366, 428, '人'], [612, 342, 700, 432, 'タヌキ']];
+
+/* ───────── レッスン ───────── */
+const Q = (...ps) => ps.map(p => `<p>${p}</p>`).join('');
+/* セリフは [ていねい（ポン）, 荒い] の2種類。機嫌（temper）で切り替わる */
+const ok = (p, r, extra = '') => ({ ok: true, v: [p, r], extra });
+const ng = (p, r, extra = '') => ({ ok: false, v: [p, r], extra });
+let chipSel = -1;
+const chips = items => {
+  const hasHint = items.some(i => i[2]);
+  let h = `<div class="chips">${items.map(([t, o, hint], i) => hint
+    ? `<button type="button" class="chip ${o ? 'ok' : 'ng'}${chipSel === i ? ' sel' : ''}" data-chip="${i}" title="クリックでヒント">${o ? '✓' : '✗'} ${t}</button>`
+    : `<span class="chip ${o ? 'ok' : 'ng'}">${o ? '✓' : '✗'} ${t}</span>`).join('')}</div>`;
+  if (hasHint) {
+    const it = items[chipSel];
+    h += it ? `<div class="chiphint">💡 <b>${it[0]}</b>：${it[2]}</div>` : `<div class="chiphint mute">💡 項目をクリックすると、いまの値と合格の目安が出るポン。</div>`;
+  }
+  return h;
+};
+const LESSONS = [
+  {
+    id: 'intro', no: 'はじめに', title: 'RAW現像ってなに？', scene: RAW_A, intro: true, sliders: [],
+    quote: Q('ボクが宇宙タヌキだポン。', '現像ソフトを開くと、スライダーがずらっと並んでいて逃げ出したくなるポン？　安心するポン。全部いじる必要はないポン。', 'むしろ、いじらないほうがいいスライダーもあるポン。それを今から教えるポン。……教えたとおりにやるんだポン？'),
+    own: true,
+    plain: 'RAW現像とは、カメラが記録した“生のデータ”から、明るさや色を自分好みに整えて写真に仕上げる作業のこと。スマホやカメラが自動でやっていることを、自分の手でやるイメージです。<br><br>このツールでは、師匠の格言をひとつずつ体験しながら、<b>基本のスライダーだけで写真を仕上げる</b>ところまで進みます。後半では、初心者がつまずきやすいレンズ補正・部分補正・ゴミ取り・色ごとの調整・書き出しも練習します。<br><br>写真の線の左側が「撮って出し（何もしていない状態）」、右側がゴールの例です。線はドラッグして動かせます。<br><br>※スライダーを端まで振り切ると……何かが起きます。',
+    task: '準備ができたら「はじめる」を押そう。',
+    idle: ['線を左右にドラッグして、撮って出しとゴールを見比べてみるポン。', '線を動かして見比べろ。話はそれからだ。'],
+  },
+  {
+    id: 'exposure', title: '露光量', scene: RAW_A, sliders: ['exposure'], setup: {},
+    quote: Q('露出量は正解はないというが、「なんか主役がくっきりして、色にコクがある」と思ったところを中心にして、雰囲気に合わせて増減する。'),
+    plain: '写真全体の明るさを決めるスライダーです。撮ったときに暗く写ってしまっても、あとから直せます。<br>“正解の明るさ”は決まっていません。まずは<b>主役（この写真なら赤い上着の人）がはっきり見えて、色が濃く感じる</b>位置を探しましょう。そこから、明るい雰囲気にしたければ少し上、しっとりさせたければ少し下へ。<br>※色が青っぽいのは次で直すので、今は気にしなくてOK。<br>💡 動かしすぎたら、スライダー（名前や数字のところでもOK）を<b>ダブルクリック</b>すると 0 に戻ります。Lightroomなど実際の現像ソフトでも同じ操作です。',
+    task: '<b>露光量</b>を動かして、赤い上着の人がくっきり見える明るさにしよう。',
+    check(m) {
+      const l = m.subject.l;
+      if (l < .40) return ng('まだ暗いポン。主役が沈んでるから、露光量を右へ動かしてほしいポン。', 'まだ暗い！主役が沈んでる。露光量を右へ！');
+      if (l > .58) return ng('明るすぎだポン。空が白っぽくなって、色も薄くなってきたポン。少し戻すポン。', '明るすぎだ！色が薄くなってる。戻せ！');
+      return ok('主役がくっきりして、色にコクが出たポン。そこを中心に、あとは雰囲気で増減していいポン。', '主役がくっきり、色にコクが出た。そこが中心だ。あとは雰囲気で増減しろ。');
+    },
+  },
+  {
+    id: 'histogram', title: 'ヒストグラムの読み方', scene: RAW_A, sliders: ['exposure', 'blacks'], setup: { temp: 45 }, histFocus: true, own: true,
+    quote: Q('写真の下にある山のグラフ、それが<b>ヒストグラム</b>だポン。写真の「明るさの人口分布」だポン。', '山の形に正解はないポン。夜景なら左に寄るし、雪景色なら右に寄る。大事なのは<b>山が端っこの壁にぶつかってないか</b>だけだポン。', '右の壁にぶつかったら白飛び。これは基本ダメ（太陽は知ったことではないポン）。左の壁は黒つぶれ。でも黒は、<b>わざと少しだけ触れさせて写真を引き締める</b>こともあるポン。'),
+    plain: '<b>横軸</b>は明るさ。左端が真っ黒、右端が真っ白です。下の「黒・シャドウ・中間・ハイライト・白」は、同じ名前のスライダーが主に効く場所です。<br><b>縦軸</b>は、その明るさのピクセルがどれだけあるか。山が高いところに、写真の大部分があります。<br><b>赤・緑・青</b>の山は色ごとの分布です。どれか1色だけ右の壁に張り付いていたら、その色が飽和しています（夕焼けの赤など）。<br><b>角の三角</b>：右上が赤く光ったら白飛び、左上が青く光ったら黒つぶれの合図。「白飛び・黒つぶれを表示」にチェックを入れると、どこが飛んで（潰れて）いるか写真で確かめられます。<br><b>白と黒は扱いが違う</b>：白飛びは形も色も消えて目立つので避けたい。黒は、影の一番暗いところが少し潰れるくらいだと、むしろ写真が締まって見えます。黒レベルを下げるのは、そのための調整です。<br>画面を見るより、ヒストグラムを見るほうが確か。モニターの明るさに左右されないからです。',
+    task: '<b>①露光量</b>を上げて右の壁にぶつける → <b>②黒レベル</b>を大きく下げて左の壁に寄せる → <b>③白は壁から離し、黒は少し触れるくらい</b>に整えよう。',
+    check(m, S, m0, st) {
+      const a = st.acts;
+      if (st.hi > .02) a.hi = true;
+      if (a.hi && st.lo > .001) a.lo = true;
+      if (!a.hi) return ng('①露光量を右へ動かして、山が「右の壁」にぶつかるのを見るポン。右上の三角が赤く光ったら白飛びだポン。', '①露光量を上げろ！山を右の壁にぶつけてみろ！');
+      if (!a.lo) return ng('①白飛びを確認したポン。②今度は露光量を0付近に戻してから、黒レベルを大きく左（-60くらい）へ動かして、山を「左の壁」に寄せるポン。左上の三角が青く光ったら黒つぶれだポン。', '②露光量を戻して、黒レベルを下げろ！左の壁に寄せろ！');
+      if (st.hi > .01) return ng('②黒つぶれも確認したポン。③露光量を戻して、山を「右の壁」から離すポン。白飛びは基本ダメだポン。', '③露光量を戻せ！白は壁から離せ！');
+      if (st.lo > .03) return ng('③黒が潰れすぎて、影が真っ黒の穴になってるポン。黒レベルを少し戻すポン。', '③黒を潰しすぎだ！影が穴になってる！少し戻せ！');
+      return st.lo > .001
+        ? ok('白は壁から離れて、黒は少しだけ壁に触れたポン。影が締まって、写真がシャキッとしたポン。白飛びはダメ、黒はちょっとなら効果になる。これがヒストグラムの使い方だポン。', '白は壁から離れ、黒は少し触れて締まった。白はダメ、黒はちょっとなら効果。それがヒストグラムだ！')
+        : ok('山がどっちの壁からも離れたポン。もっと締めたければ、黒レベルを下げて左の壁に少し触れさせてもいいポン。迷ったら写真より山を見る。これがヒストグラムの使い方だポン。', '壁から離れた。締めたければ黒を少し壁に触れさせろ。迷ったら山を見ろ！');
+    },
+  },
+  {
+    id: 'temp', title: '色温度', scene: RAW_A, sliders: ['temp'], sealed: ['tint'], setup: { exposure: 1 },
+    quote: Q('色温度、白いものがあったらとりあえず白く。自分が理想とする白でよい。'),
+    plain: '写真全体の色味を、<b>青っぽい ⇔ 黄色っぽい</b>の間で動かします。迷ったら、本来白いもの（看板・壁・白いシャツ・雲）を探して、それが白く見えるところに合わせるのが近道。<br>“真っ白”である必要はありません。少し温かみのある白が好きならそれでOK。あなたの理想の白が正解です。<br>（となりの「色かぶり補正」は緑⇔マゼンタの調整。最初は触らなくて大丈夫なので封印中）',
+    task: '左の<b>白い看板</b>が白く見えるように、<b>色温度</b>を動かそう。',
+    check(m) {
+      const s = m.sign, d = (s.b - s.r) / Math.max(s.l, .05);
+      if (d > .06) return ng('看板がまだ青いポン。色温度を右（黄色側）へ動かすポン。', '看板がまだ青い！右だ、右！');
+      if (d < -.14) return ng('黄色くなりすぎたポン。夕焼けの思い出なら止めないけど、少し左に戻すポン。', '黄色すぎる！夕焼けか！少し左へ戻せ！');
+      return d < -.04
+        ? ok('ほんのり温かい白だポン。それがあなたの理想の白なら、それが正解だポン。', 'ほんのり温かい白。それが理想の白なら、それが正解だ。')
+        : ok('白いものが白くなったポン。これで写真全体の色が落ち着いたポン。', '白いものが白くなった。色が落ち着いたぞ。');
+    },
+  },
+  {
+    id: 'levels', title: 'コントラストと白・黒レベル', scene: RAW_A, sliders: ['contrast', 'whites', 'blacks', 'vibrance'], setup: { exposure: 1, temp: 45 },
+    presets: [
+      ['🖤 見本A：黒を下げて引き締め', { contrast: 0, whites: 15, blacks: -35, vibrance: 0 }, '黒レベルを下げると、影がグッと締まって写真がシャキッとするポン。ヒストグラムの山が左の壁に近づくポン。'],
+      ['🎨 見本A＋：引き締めて、色の濃さを戻す', { contrast: 0, whites: 15, blacks: -35, vibrance: -20 }, '黒を下げると、影の色まで濃くなってギトッとするポン。そんなときは「自然な彩度」を少し下げて、色の濃さだけ元に戻すポン。メリハリはそのままだポン。'],
+      ['🎞 見本B：黒を上げてふんわり', { contrast: 0, whites: 5, blacks: 40, vibrance: 0 }, '黒レベルを上げると、一番暗いところがグレーに浮いて、フィルムっぽいふんわりした仕上がりになるポン。山の左に隙間ができるポン。'],
+    ],
+    quote: Q('コントラスト。これをいじって意味があったためしがないが、微調整的にほんの少しだけ乗せる感じ。正直、忘れていいのではないか。他の項目でいじった方がいい。', '「コントラストは忘れていい」と言ったな？<br>あれは嘘……ではない！<br>白レベルを少し上げて、黒レベルを少し下げるだけで、コントラストをいじるより256倍綺麗にメリハリがつく。'),
+    plain: '<b>コントラスト</b>は「明るいところをより明るく、暗いところをより暗く」を一度にやるスライダー。手軽ですが、明るい部分が白く飛んだり、暗い部分が黒く潰れたりしがちです。<br><b>白レベル</b>は写真の中でいちばん明るい部分の“天井”、<b>黒レベル</b>はいちばん暗い部分の“床”。天井を少し上げて床を少し下げると、中間の明るさはそのままに、メリハリだけが出ます。<br>黒レベルには2つの使い方があります。<br>・<b>下げる</b>：影をわざと少し潰して<b>写真を引き締める</b>。ヒストグラムの左の壁に少し触れるくらいが目安。<br>・<b>上げる</b>：一番暗いところをグレーに浮かせて、<b>フィルムっぽいふんわり（マット）</b>な仕上がりに。山の左に隙間ができます。<br><b>注意：白・黒レベルは色の濃さも変える</b>。黒を下げると色が濃く（ギトッと）、黒を上げると色が薄くなります。濃くなりすぎたら<b>自然な彩度を少し下げて</b>戻しましょう（見本A＋）。逆に黒を上げて色が薄くなったら、自然な彩度を少し上げます。<br>「見本」のボタンで見比べられます。<br>まずコントラストを大きく動かしてみて、次に白・黒レベルで同じことをやって比べてみよう。下のヒストグラムの山の広がり方も見比べてみて。',
+    task: '<b>コントラストは0付近</b>に戻して、<b>白レベルを少し右</b>、<b>黒レベルを左（引き締め）</b>へ。見本A・Bで、黒を<b>下げる</b>場合と<b>上げる</b>場合の違いも見比べよう。',
+    check(m, S) {
+      if (Math.abs(S.contrast) > 15) return ng('コントラストはほんの少しまで（±15以内）にするポン。忘れていいって言ったポン？', 'コントラストは忘れていいと言っただろう！±15以内だ！');
+      if (S.blacks >= 20) return S.blacks > 70
+        ? ng('黒を上げすぎて、写真全体が霧の中みたいだポン。少し戻すポン。', '黒を上げすぎだ！霧の中か！')
+        : S.vibrance < -40 ? ng('自然な彩度を下げすぎて、色が抜けてきたポン。少しでいいポン。', '色を抜きすぎだ！少しでいい！')
+        : ok('黒を上げて、ふんわりマットな仕上がりだポン。メリハリとは逆の表現だけど、狙ってやるならアリだポン。引き締めたいときは黒を下げる、柔らかくしたいときは上げる。両方覚えておくポン。', '黒を上げてマットに。メリハリの逆だが、狙ってやるならアリだ。締めたきゃ下げろ、柔らかくしたきゃ上げろ。');
+      if (S.whites < 8) return ng('白レベルを少し右へ動かすポン。“天井”を上げるんだポン。', '白レベルを右へ！天井を上げろ！');
+      if (S.blacks > -8) return ng('黒レベルを少し左へ動かすポン。“床”を下げるんだポン。', '黒レベルを左へ！床を下げろ！');
+      if (S.vibrance < -40) return ng('自然な彩度を下げすぎて、色が抜けてきたポン。色の濃さを戻すなら少しでいいポン。', '色を抜きすぎだ！戻すのは少しでいい！');
+      if (S.whites > 60 || S.blacks < -80) return ng('「少し」でいいポン。やりすぎると、結局コントラストと同じ失敗をするポン。', '少しでいいと言っただろう！それじゃコントラストと同じだ！');
+      return ok('中間の明るさはそのままに、メリハリだけがついたポン。これがコントラストの256倍綺麗な方法だポン。', 'メリハリだけがついた。これがコントラストの256倍綺麗な方法だ！');
+    },
+  },
+  {
+    id: 'highlights', title: 'ハイライト', scene: RAW_A, sliders: ['highlights'], setup: { exposure: 1, temp: 45, whites: 15, blacks: -15 },
+    quote: Q('白がまぶしいか！ハイライトを下げろ！<br>白が物足りないか！ハイライトを上げろ！<br>白が飛んだ！？知ったことではない！'),
+    plain: '写真の<b>明るい部分だけ</b>の明るさを調整します。空や雲、白い服がまぶしすぎるときは左へ、物足りないときは右へ。<br>真っ白になって形がなくなった部分を「白飛び」といいます。「白飛び・黒つぶれを表示」をオンにすると赤く光ります。<br>とはいえ、太陽のように飛んで当然のところもある。ゼロにしようと神経質になる必要はありません。',
+    task: '左上の<b>大きな雲</b>のもこもこした形が見えるように、<b>ハイライト</b>を調整しよう。',
+    check(m) {
+      const l = m.cloud.l;
+      if (m.cloud.hi > .2) return ng('雲がまぶしすぎるポン。ハイライトを下げるポン。', '白がまぶしいか！ハイライトを下げろ！');
+      if (l < .70) return ng('雲が物足りないポン。ハイライトを上げるポン。', '白が物足りないか！ハイライトを上げろ！');
+      return m.hi > .002
+        ? ok('雲の形が戻ったポン。太陽のあたりはまだ飛んでる？ 気にしなくていいポン。', '雲の形が戻った。太陽が飛んでる？ 知ったことではない！')
+        : ok('雲の形が戻ったポン。白は白らしく、でもまぶしすぎないポン。', '雲の形が戻った。白は白らしく、まぶしすぎず。');
+    },
+  },
+  {
+    id: 'shadows', title: 'シャドウ', scene: RAW_A, sliders: ['shadows'], setup: { exposure: 1, temp: 45, whites: 15, blacks: -15, highlights: -55 }, zoom: [.62, .62, 1, 1],
+    quote: Q('明暗差が激しいか！暗いところを見たいのか！よし！貴様のようなスケベはシャドウを上げろ！代償にノイズも持っていけ！'),
+    plain: '写真の<b>暗い部分だけ</b>を明るくします。逆光や木陰で暗く沈んだところを見せたいときに使います。<br>ただし暗い部分にはもともとノイズ（ザラザラ）が潜んでいて、持ち上げると一緒に見えてきます。それが代償です。',
+    task: '右の<b>木陰</b>に何かがいる……。<b>シャドウ</b>を上げて正体を暴こう。',
+    check(m) {
+      const l = m.shadow.l;
+      if (l < .22) return l < .14
+        ? ng('木陰は真っ暗だポン。何かいる気がするポン……シャドウを右へ動かすポン。', '木陰は真っ暗だ！何かいるぞ！シャドウを上げろ！')
+        : ng('うっすら何か見えてきたポン。もう少し上げるポン。', '見えてきた！もっと上げろ、スケベ！');
+      if (l > .45) return ng('上げすぎだポン。木陰が木陰じゃなくなってるポン。', '上げすぎだ！木陰が木陰じゃない！');
+      return ok('タヌキがいたポン！……でも、木陰がザラザラしてきたのが見えるポン？ それが代償のノイズだポン。「拡大」で見てみるポン。', 'タヌキがいた！そして見ろ、木陰がザラザラだ。それが代償のノイズだ！');
+    },
+  },
+  {
+    id: 'nr', title: 'ノイズ軽減（輝度とカラー）', scene: RAW_A, sliders: ['nr', 'cnr'], setup: { exposure: 1, temp: 45, whites: 15, blacks: -15, highlights: -55, shadows: 60 }, zoom: [.62, .62, 1, 1], autoZoom: true,
+    quote: Q('多少のノイズなんて恐れずに、ちょうどよくノイズ除去をかけられるくらいになりなよ。', 'やりすぎて蝋人形みたいにツルツルにするのも、ビビってザラザラのまま放置するのもダメだ。', 'すこし粒を残すくらいが、写真としてちょうどいいってとこなんだ。'),
+    plain: 'ノイズには2種類あります。<br><b>輝度ノイズ</b>：明るさのザラザラ。フィルムの粒子に似ていて、少し残っても気になりにくい。<br><b>カラーノイズ</b>：赤や緑のブツブツした色ムラ。こちらは目立って汚く見えるので、しっかり消してOK。<br>輝度は<b>少し粒が残るくらい</b>、カラーは<b>ブツブツが消えるまで</b>。かけすぎると、輝度は蝋人形のようにのっぺり、カラーは色がにじみます。<br>拡大表示で木陰を見ながら調整しよう。',
+    task: '<b>カラーノイズ軽減</b>で色のブツブツを消し、<b>ノイズ軽減（輝度）</b>は少し粒を残そう。',
+    check(m, S) {
+      if (S.cnr < 15) return ng('赤や緑のブツブツ（カラーノイズ）が残ってるポン。カラーノイズ軽減を右へ動かすポン。', '色のブツブツが残ってる！カラーノイズ軽減を上げろ！');
+      if (S.cnr > 85) return ng('カラーノイズ軽減をかけすぎて、色がにじんできたポン。', 'かけすぎだ！色がにじんでる！');
+      if (S.nr < 15) return ng('色のブツブツは消えたポン。次は明るさのザラザラ。怖がらずにノイズ軽減（輝度）をかけるポン。', 'ビビってザラザラのまま放置するな！');
+      if (S.nr > 65) return ng('かけすぎだポン。タヌキが蝋人形みたいにツルツルになってるポン。', 'やりすぎだ！タヌキが蝋人形になってる！');
+      return ok('色のブツブツは消えて、粒は少し残って写真らしいポン。ちょうどいいポン。', '色ムラは消え、すこし粒が残って写真らしい。ちょうどいいってとこだ。');
+    },
+  },
+  {
+    id: 'vibrance', title: '自然な彩度と彩度', scene: { scene: 'B', noise: .5, seed: 5 }, sliders: ['vibrance', 'saturation'], setup: {},
+    quote: Q('普通の「彩度」＝すべての色を平等に濃くして、人の顔をミカン色にする無差別兵器。', '「自然な彩度」＝肌色と派手な色には手を出さず、地味な色だけ持ち上げる空気の読める優等生。', '無差別兵器と結婚したい変態でないなら、告白するのは優等生だろう？'),
+    plain: 'どちらも色を濃くするスライダーですが、性格がまるで違います。<br><b>彩度</b>：すべての色を同じだけ濃くする。人の肌まで濃くなって、顔がオレンジっぽくなりがち。<br><b>自然な彩度</b>：もともと地味な色を中心に濃くして、肌の色やすでに派手な色は控えめにしてくれる。<br>人が写っている写真なら、まず自然な彩度から。両方動かして、顔色の違いを比べてみよう。<br><b>下げる使い方</b>もあります。白・黒レベルで色が濃くなりすぎたときに戻す、落ち着いた・くすんだ雰囲気にしたいとき、など。',
+    task: '<b>顔色はそのまま</b>に、<b>背景の花の色だけ</b>を鮮やかにしよう。',
+    check(m, S, m0) {
+      const bg = (m.bg.c + m.bg2.c) / (m0.bg.c + m0.bg2.c), face = (m.face.c + m.face2.c) / (m0.face.c + m0.face2.c);
+      if (face > 1.12) return S.saturation > 0
+        ? ng('顔がミカン色になってきたポン！ それは「彩度」のしわざだポン。', '顔がミカン色だ！無差別兵器「彩度」の仕業だ！')
+        : ng('顔色まで濃くなってきたポン。少し戻すポン。', '顔色まで濃い！戻せ！');
+      if (face < .85) return ng('顔色が悪くなってきたポン。下げすぎだポン。', '顔色が悪い！下げすぎだ！');
+      if (bg < 1.25) return ng('背景の花がまだ地味だポン。優等生の「自然な彩度」を右へ動かすポン。', '花がまだ地味だ！優等生に告白しろ！');
+      return ok('顔色はそのままに、花だけが色づいたポン。告白は成功だポン。', '顔色はそのまま、花だけ色づいた。告白成功だ！');
+    },
+  },
+  {
+    id: 'key', title: 'ハイキーとローキー', scene: RAW_A, sliders: ['exposure', 'highlights', 'shadows', 'whites', 'blacks', 'vibrance'], setup: { ...GOOD_A }, histFocus: true, own: true,
+    presets: [
+      ['☀ 見本：ハイキー', { exposure: 1.7, highlights: -40, shadows: 45, whites: 0, blacks: 35, vibrance: -25 }, 'ハイキーは山を右に寄せて、明るく軽やかに。黒を上げて影を浅く、色は少し淡くすると、やさしくて爽やかな写真になるポン。'],
+      ['🌑 見本：ローキー', { exposure: -.8, highlights: -70, shadows: -30, whites: 0, blacks: -40, vibrance: -10 }, 'ローキーは山を左に寄せて、暗く重厚に。黒を締めて、光の当たったところだけを残すと、ドラマチックで渋い写真になるポン。'],
+    ],
+    quote: Q('ヒストグラムの山は、<b>真ん中じゃなくていい</b>ポン。', 'わざと右に寄せれば<b>ハイキー</b>。明るく、軽やかで、やさしい写真になるポン。', 'わざと左に寄せれば<b>ローキー</b>。暗く、重厚で、ドラマチックな写真になるポン。', '「暗すぎ」「明るすぎ」の失敗写真と何が違うか？ <b>狙ってやってるかどうか</b>と、<b>主役が見えてるかどうか</b>だポン。'),
+    plain: '<b>ハイキー</b>：全体を明るくまとめた写真。白い服の人物、花、朝の光、赤ちゃん、料理など、明るく爽やか・やさしい雰囲気に。<br>コツ：露光量を上げる／黒レベルやシャドウを上げて影を浅く／自然な彩度を少し下げて淡く。主役以外の背景なら少し白飛びしてもOK。<br><br><b>ローキー</b>：全体を暗くまとめた写真。夜の街、逆光のシルエット、渋い人物、黒い車や楽器など、重厚・ドラマチックな雰囲気に。<br>コツ：露光量を下げる／黒レベルを下げて締める／ハイライトを下げて光の当たったところの形を残す。主役まで真っ黒にしないこと。<br><br>ヒストグラムを見ながら、山を右へ・左へ寄せてみよう。',
+    task: '<b>ハイキー</b>（山を右へ）と<b>ローキー</b>（山を左へ）を、<b>両方</b>作ってみよう。見本ボタンから始めて、自分で調整してもOK。',
+    check(m, S, m0, st) {
+      const a = st.acts, L = m.all.l;
+      if (L >= .6 && st.hi < .15 && m.subject.l >= .4) a.hk = true;
+      if (L <= .31 && m.subject.l >= .14 && st.lo < .2) a.lk = true;
+      const done = `<div class="sub">ハイキー：${a.hk ? '✓ できた' : 'まだ'}　／　ローキー：${a.lk ? '✓ できた' : 'まだ'}　（いまの平均の明るさ ${Math.round(L * 100)}）</div>`;
+      if (a.hk && a.lk) return ok('ハイキーもローキーも作れたポン。山を真ん中に置くだけが正解じゃない。写真の気分で、山の居場所を決めるポン。', 'ハイキーもローキーもできた。山の居場所は、写真の気分で決めろ！', done);
+      if (L >= .6 && st.hi >= .15) return ng('明るくしすぎて、白飛びだらけだポン。ハイキーは「明るい」であって「真っ白」じゃないポン。ハイライトを下げるポン。', '真っ白だ！ハイキーは白飛びとは違う！ハイライトを下げろ！', done);
+      if (L <= .31 && m.subject.l < .14) return ng('暗くしすぎて、主役まで闇に消えたポン。ローキーでも主役は見せるポン。シャドウか露光量を少し戻すポン。', '主役が闇に消えた！ローキーでも主役は見せろ！', done);
+      if (!a.hk) return ng('まずはハイキー。露光量を上げて、黒を上げて、山を右に寄せるポン。', 'まずハイキーだ！山を右へ寄せろ！', done);
+      return ng('ハイキーはできたポン。次はローキー。露光量を下げて、黒を締めて、山を左に寄せるポン。', '次はローキーだ！山を左へ寄せろ！', done);
+    },
+  },
+  {
+    id: 'curve', title: 'トーンカーブ', scene: RAW_A, sliders: [], curve: true, setup: { ...GOOD_A }, histFocus: true, own: true,
+    presets: [
+      ['〰 S字カーブ', { cv0: 0, cv1: .18, cv2: .5, cv3: .82, cv4: 1 }, 'めんどくせぇ！S字カーブにしておけばいいんだよぉぉぉ！……ポン'],
+      ['∿ 逆S字（ふんわり）', { cv0: 0, cv1: .31, cv2: .5, cv3: .69, cv4: 1 }, '逆S字は、中間のメリハリを弱めてふんわり眠い感じにするポン。霧や柔らかい光の写真向けだポン。'],
+      ['🎞 フェード（黒を浮かせる）', { cv0: .12, cv1: .29, cv2: .5, cv3: .76, cv4: 1 }, '左下の点を持ち上げると、真っ黒がなくなって色あせたフィルムっぽくなるポン。カフェやエモい写真の定番だポン。'],
+      ['☀ 中間を持ち上げる', { cv0: 0, cv1: .33, cv2: .61, cv3: .83, cv4: 1 }, '真ん中を持ち上げると、白と黒はそのままで全体が明るくなるポン。露光量より白飛びしにくい明るくし方だポン。'],
+      ['🌙 白を寝かせる', { cv0: 0, cv1: .25, cv2: .5, cv3: .71, cv4: .9 }, '右上の点を下げると、一番白いところがグレーに落ちて、落ち着いた渋い雰囲気になるポン。'],
+    ],
+    quote: Q('トーンカーブ？', '<b>めんどくせぇ！S字カーブにしておけばいいんだよぉぉぉ！……ポン</b>', '……取り乱したポン。初心者はまずS字で困らないポン。でも、ほかの形を知ってると表現の幅が広がるから、一応まじめに教えておくポン。'),
+    plain: 'トーンカーブは、<b>横軸が元の明るさ、縦軸が仕上がりの明るさ</b>のグラフです。左下が黒、右上が白。斜めの点線のままなら何も変わりません。<br>・点を<b>上げる</b>とその明るさの部分が明るく、<b>下げる</b>と暗くなる<br>・線の<b>傾きが急</b>なところはメリハリ（コントラスト）が強く、<b>寝ている</b>ところは弱くなる<br><br><b>S字カーブ</b>：暗いところを少し下げ、明るいところを少し上げる。中間のメリハリが強まる、いちばん使う形。<br><b>逆S字</b>：その逆。ふんわり、眠い感じに。<br><b>フェード</b>：左下の点を持ち上げて真っ黒をなくす。色あせたフィルム風。<br><b>中間を持ち上げる</b>：白と黒はそのまま全体を明るく。<br><b>白を寝かせる</b>：右上を下げて、白を落ち着かせる。<br>白・黒レベルと同じく、カーブを急にすると色も濃くなります。',
+    task: '見本ボタンでいろいろな形を試し、点を<b>上下にドラッグ</b>して自分でも動かしてみよう。最後は<b>S字カーブ</b>で仕上げれば合格。',
+    check(m, S) {
+      const sShape = S.cv1 <= .22 && S.cv3 >= .78 && Math.abs(S.cv2 - .5) <= .08 && S.cv0 <= .05 && S.cv4 >= .95;
+      if (sShape) return S.cv1 < .08 || S.cv3 > .95
+        ? ng('S字が急すぎて、影は真っ黒、白は真っ白だポン。もう少し緩めるポン。', 'S字がきつすぎる！真っ黒と真っ白だ！緩めろ！')
+        : ok('S字カーブで、中間のメリハリが出たポン。迷ったらS字、困ったらS字だポン。', 'S字でメリハリが出た。迷ったらS字だ！');
+      const flat = Math.abs(S.cv1 - .25) < .02 && Math.abs(S.cv2 - .5) < .02 && Math.abs(S.cv3 - .75) < .02 && S.cv0 < .02 && S.cv4 > .98;
+      if (flat) return ng('まだまっすぐだポン。見本ボタンを押すか、点を上下にドラッグしてみるポン。', 'まだ直線だ！点を動かせ！');
+      if (S.cv1 > .27 && S.cv3 < .73 && S.cv0 < .05) return ng('これは逆S字。ふんわり眠い感じになるポン。それも表現だけど、迷ったらS字だポン。', '逆S字だ。眠い！迷ったらS字にしておけ！');
+      if (S.cv0 >= .05) return ng('黒が浮いてフェードした感じだポン。おしゃれだけど、今回はS字で仕上げてみるポン。', 'フェードか。おしゃれだが、今回はS字で締めろ！');
+      if (S.cv4 <= .95) return ng('白を寝かせた渋い感じだポン。今回はS字で仕上げてみるポン。', '白を寝かせたか。渋いが、今回はS字だ！');
+      return ng('いい感じに曲がってるポン。最後は暗いところを少し下げ、明るいところを少し上げて、S字にしてみるポン。', '曲がってはいる。最後はS字にしろ！');
+    },
+  },
+  {
+    id: 'hsl', title: 'HSL（色ごとの調整）', scene: RAW_A, sliders: ['hOr', 'sOr', 'lOr', 'hBl', 'sBl', 'lBl'], setup: { ...GOOD_A },
+    own: true,
+    quote: Q('自然な彩度の次は、色をひとつずつ狙い撃ちするポン。', '「空の青だけ深くしたい」「肌のオレンジだけ明るくしたい」……そういうときは<b>HSL</b>だポン。', '空の青は、彩度を上げるより<b>輝度を下げる</b>ほうが深くなるポン。覚えておくと得するポン。'),
+    plain: 'HSLは<b>色相（H）・彩度（S）・輝度（L）</b>を、色ごとに別々に動かせる道具です。<br><b>色相</b>：その色の色味をずらす（青を水色寄り・紫寄りに）<br><b>彩度</b>：その色だけ濃く・薄く<br><b>輝度</b>：その色だけ明るく・暗く<br>本物の現像ソフトには8色ありますが、ここではよく使う<b>オレンジ（肌・夕焼け）</b>と<b>ブルー（空・海）</b>だけを用意しました。オレンジは肌の色にも効くので、人物では触りすぎ注意。',
+    task: '<b>ブルーの輝度</b>を下げて、<b>空だけ</b>を深い青にしよう。',
+    check(m, S, m0) {
+      if (Math.abs(S.hBl) > 40) return ng('空の色が変わっちゃったポン。ブルーの色相は戻すポン。', '空が別の色だ！ここは地球だ、色相は戻せ！');
+      if (Math.abs(S.sOr) > 50 || Math.abs(S.lOr) > 50 || Math.abs(S.hOr) > 40) return ng('顔色がおかしくなってるポン。オレンジはそっとしておくポン。', '顔が土偶だ！オレンジは触るな！');
+      const dl = m0.sky.l - m.sky.l;
+      if (dl < .05) return ng('空をもっと深い青にするポン。ブルーの輝度を左へ動かすポン。', 'ブルーの輝度を下げろ！空を深くしろ！');
+      if (dl > .3) return ng('空が暗すぎて、宇宙が見えてきたポン。……故郷が懐かしいけど、昼の写真だポン。', '暗すぎる！宇宙が見えてるぞ！');
+      return ok('空だけが深い青になったポン。人の顔も草の色もそのままだポン。「この色だけ」を直せるのがHSLだポン。', '空だけ深い青になった。「この色だけ」直す、それがHSLだ！');
+    },
+  },
+  {
+    id: 'texture', title: 'テクスチャと明瞭度', scene: { scene: 'B', noise: .5, seed: 5 }, sliders: ['texture', 'clarity'], setup: { vibrance: 30 }, zoom: [.32, .25, .68, .65],
+    presets: [
+      ['🌸 見本A：マイナスでやさしく', { texture: -35, clarity: -25 }, 'マイナスにすると、肌のアラが消えてふんわりやさしくなるポン。人物、特に女性や子ども、コスプレにはこっちだポン。'],
+      ['🪨 見本B：プラスでカリッと', { texture: 40, clarity: 35 }, 'プラスにすると、細かい凹凸が立ってカリッと力強くなるポン。風景の岩や木、建物、メカ、渋いおじさんのシワにはこっちだポン。人の肌だとアラが目立つポン。'],
+    ],
+    quote: Q('奥さんを撮る？テクスチャをマイナスにしなさい。', 'コスプレを撮る？明瞭度をマイナスにしなさい。'),
+    plain: '<b>テクスチャ</b>は肌の毛穴や布目のような<b>細かい凹凸</b>、<b>明瞭度</b>はもう少し大きな凹凸（立体感・硬さ）を強めたり弱めたりします。<br>2つの方向があります。<br>・<b>マイナス</b>：柔らかく、やさしく。人物（特に肌）、コスプレ、ふんわりした花など。<br>・<b>プラス</b>：カリッと力強く。風景の岩や木、建物、メカ、年季の入ったおじさんの顔など。<br>「見本A・B」のボタンで両方を見比べられます。この写真は人物なので、マイナスが正解です。<br>テクスチャは細かい肌のアラを、明瞭度は全体のふんわり感を。やりすぎるとのっぺらぼうになるので注意。',
+    task: '見本A・Bで<b>プラスとマイナスの違い</b>を見比べてから、<b>拡大</b>して肌を見ながら、<b>テクスチャ</b>と<b>明瞭度</b>を少しマイナスにしよう。',
+    check(m, S) {
+      if (S.texture > 10 || S.clarity > 10) return ng('プラスはカリッと力強い。風景や建物、渋いおじさんにはこっちだポン。でもこの写真（コスプレ）なら、マイナスのほうが喜ばれるポン。', 'プラスは岩とおじさん用だ！コスプレならマイナスにしなさい！');
+      if (S.texture > -10) return ng('人物を撮ったら、テクスチャをマイナスにするポン。', '奥さんを撮る？ テクスチャをマイナスにしなさい！');
+      if (S.texture < -75) return ng('テクスチャを下げすぎて、肌がのっぺらぼうだポン。', '下げすぎだ！のっぺらぼうか！');
+      if (S.clarity > -10) return ng('次は明瞭度もマイナスにするポン。', 'コスプレを撮る？ 明瞭度をマイナスにしなさい！');
+      if (S.clarity < -60) return ng('明瞭度を下げすぎて、夢の中みたいにぼやけてきたポン。', '下げすぎだ！夢の中か！');
+      return ok('肌のアラが消えて、ふんわりやさしい写りになったポン。被写体にも喜ばれるポン。', 'アラが消えて、ふんわりやさしい。被写体に感謝されるぞ。');
+    },
+  },
+  {
+    id: 'dehaze', title: 'かすみの除去', scene: null, haze: true, sliders: ['dehaze'], setup: { exposure: 1, temp: 45, whites: 15, blacks: -15, highlights: -55, shadows: 45, nr: 30, cnr: 35 },
+    quote: Q('スライダーで「かすみの除去」をかける奴は未熟者だ！', '「かすみの除去」を我慢して白っぽいまま出す奴は、よく訓練された未熟者だ！', '現場でレンズフードを付けろ！前玉を拭け！一歩横にズレて撮ってこい！マスかきやめ！'),
+    plain: '<b>かすみの除去</b>は、写真全体の白っぽいモヤを取り除くスライダー。効果は劇的ですが、かけると色が濁ったり、暗部が潰れたり、不自然な仕上がりになりがちです。<br>白っぽいモヤの多くは、撮るときの<b>逆光によるフレア</b>や<b>レンズの汚れ</b>が原因。つまり、いちばん効く「かすみの除去」は、撮影現場で原因を取り除くことです。',
+    task: 'スライダーに頼らず、<b>撮影現場でできること</b>でモヤを消そう。',
+    check(m, S, m0, st) {
+      const a = st.acts;
+      if (S.dehaze > 0) return ng('スライダーで「かすみの除去」をかけるのは未熟者だポン。', 'スライダーで「かすみの除去」をかける奴は未熟者だ！');
+      if (S.dehaze < 0) return ng('なんでモヤを足したポン？', 'なぜモヤを足した！');
+      if (!a.hood && !a.wipe && !a.step) return ng('白っぽいまま出すのも、よく訓練された未熟者だポン。撮影現場でできることがあるポン。', '我慢して白っぽいまま出す奴は、よく訓練された未熟者だ！現場へ行け！');
+      const left = [!a.hood && 'レンズフードを付けろ！', !a.wipe && '前玉を拭け！', !a.step && '一歩横にズレて撮ってこい！'].filter(Boolean);
+      if (left.length) return ng('まだモヤが残ってるポン。' + left.join(''), 'まだモヤが残ってる！' + left.join(''));
+      return ok('モヤが消えたポン。スライダーより、現場の一歩。これが本物の「かすみの除去」だポン。', 'モヤが消えた。スライダーより現場の一歩。これが本物の「かすみの除去」だ！');
+    },
+  },
+  {
+    id: 'lens', title: 'レンズ補正と紫フリンジ', scene: LENS_A, sliders: ['lensProfile', 'caFix', 'defringe'], setup: { ...GOOD_A }, zoom: [.72, .02, 1, .4], own: true,
+    quote: Q('レンズ補正は、考えるな。<b>チェックを入れろ</b>だポン。', 'どんなに高いレンズにも、四隅が暗くなるクセや、フチに色がにじむクセがあるポン。メーカーがそのクセのデータを用意してくれてるから、チェックひとつで消せるポン。', 'ただし、明るい空と木の境目に出る<b>紫のフチ</b>は、データだけでは消しきれないことがあるポン。そのときはスライダーで紫だけ狙い撃ちだポン。'),
+    plain: '<b>プロファイル補正</b>：レンズごとのクセ（四隅が暗くなる「周辺減光」やゆがみ）を、レンズのデータを使って自動で直します。<br><b>色収差を除去</b>：写真の端のほうで、物のフチが赤と青にズレる「倍率色収差」を直します。<br><b>フリンジ除去（紫）</b>：明るい空と暗い枝の境目などに出る、紫の縁取り（パープルフリンジ、軸上色収差）を消します。<br>拡大して、木のてっぺんのフチを見てみよう。',
+    task: '<b>2つのチェック</b>を入れて、<b>紫のフチ</b>をスライダーで消そう。',
+    check(m, S) {
+      if (!S.lensProfile) return ng('まずは「プロファイル補正を使用」にチェックだポン。四隅が暗いのはレンズのクセだポン。', 'プロファイル補正にチェックを入れろ！考えるな、入れろ！');
+      if (!S.caFix) return ng('次は「色収差を除去」にもチェックだポン。拡大すると、木のフチが赤と青にズレてるポン。', '色収差を除去にもチェック！フチが赤青にズレてるだろう！');
+      if (S.defringe < 6) return ng('木のてっぺんに紫の縁取りが残ってるポン。「フリンジ除去（紫）」を右へ動かすポン。', '紫のフチが残ってる！フリンジ除去を右へ！');
+      return ok('四隅の暗さも、色のズレも、紫のフチも消えたポン。チェック2つとスライダー1本で、レンズが1ランク上がったポン。', '四隅も色ズレも紫も消えた。チェック2つでレンズが1ランク上がったぞ。');
+    },
+  },
+  {
+    id: 'mask', title: '部分補正（空だけ直す）', scene: RAW_A, mask: true, sliders: ['exposure', 'mExp'], setup: { temp: 45, exposure: 1.3, whites: 10, blacks: -15, shadows: 30, nr: 30, cnr: 35, vibrance: 20 }, own: true,
+    quote: Q('空に合わせると地面が暗い。地面に合わせると空が真っ白。……写真あるあるだポン。', 'そんなときは、全体のスライダーで無理をしないで、<b>空だけを選んで</b>直すポン。今の現像ソフトは、ボタンひとつで空を選んでくれるポン。宇宙の技術だポン。'),
+    plain: 'ここまでのスライダーは、写真<b>全体</b>に効くものでした。<b>部分補正（マスク）</b>を使うと、選んだ場所にだけ効かせられます。<br>今の現像ソフトには「空を選択」「被写体を選択」のように、AIが自動で範囲を選んでくれる機能があります。選んだら、その範囲専用の露光量などを動かすだけ。<br>まずは全体の露光量を下げてみて、主役まで暗くなってしまうのを確かめてから、「空を選択」を試そう。',
+    task: '<b>主役は明るいまま</b>、<b>空だけ</b>を落ち着かせよう。',
+    check(m, S, m0, st) {
+      if (m.subject.l < .46) return ng('主役まで暗くなっちゃったポン。全体の露光量は戻して、空だけを暗くするポン。', '主役まで沈んだ！全体じゃない、空だけを下げろ！');
+      if (m.cloud.hi > .2) return st.maskOn
+        ? ng('空はまだまぶしいポン。「マスク：露光量」を左へ動かすポン。', 'マスクの露光量を下げろ！空がまだまぶしい！')
+        : ng('空が真っ白だポン。でも全体の露光量を下げると主役まで暗くなるポン……。「空を選択」を押してみるポン。', '空が飛んでる！全体を下げるな、「空を選択」だ！');
+      if (m.cloud.l < .62) return ng('空を暗くしすぎて、夕立が来そうだポン。', '空が暗すぎる！夕立か！');
+      return ok('主役は明るいまま、空だけ落ち着いたポン。これが部分補正の力だポン。', '主役は明るいまま、空だけ落ち着いた。部分補正の力だ！');
+    },
+  },
+  {
+    id: 'spot', title: 'ゴミ取り（スポット修正）', scene: RAW_A, dust: DUST, sliders: [], setup: { ...GOOD_A }, own: true,
+    quote: Q('レンズを交換するとき、カメラの中にホコリが入るポン。そのまま絞って空を撮ると、黒いシミになって写るポン。', '1枚ならクリックで消せばいいポン。でも全部の写真に写ってたら……センサーを掃除するポン。', '<b>ただし、人やタヌキは消すなポン。</b>'),
+    plain: '<b>スポット修正</b>は、写真の中の小さな汚れを、まわりの模様で塗りつぶして消す機能です。センサーのゴミ、電線、肌のニキビなどに使います。<br>センサーのゴミは、空のような明るく平らな場所で、絞り込んで（F値を大きくして）撮ると目立ちます。<br>薄いゴミは見つけにくいので、「スポットを可視化」をオンにして、輪郭だけの画面で探そう。',
+    task: '空に浮いた<b>黒いシミ</b>を<b>クリック</b>して、ぜんぶ消そう。',
+    check(m, S, m0, st) {
+      const left = DUST.length - st.healed;
+      if (left > 0) return ng(`空に浮いた黒いシミ（センサーのゴミ）をクリックで消すポン。あと${left}個だポン。` + (left <= 2 ? '薄いのは「スポットを可視化」で探すポン。' : ''), `ゴミがあと${left}個！ 探せ！` + (left <= 2 ? '薄いのは「スポットを可視化」だ！' : ''));
+      return ok('ゴミがぜんぶ消えたポン。次からは、レンズ交換のときにカメラを下に向けるポン。', 'ゴミ全滅。次はレンズ交換のとき、カメラを下に向けろ。');
+    },
+  },
+  {
+    id: 'export', title: '書き出し', scene: RAW_A, export: true, sliders: [], setup: { ...GOOD_A }, zoom: [.38, .5, .52, .8], own: true,
+    quote: Q('せっかく現像しても、<b>書き出しで台無し</b>にする人が多いポン。', 'SNSに載せるなら、色空間は<b>sRGB</b>、画質は<b>70〜90</b>くらいで十分だポン。100にしても重くなるだけで、どうせSNS側で圧縮し直されるポン。', 'Adobe RGBは印刷向けだポン。そのままSNSに載せると、色が抜けて「あれ？」ってなるポン。'),
+    plain: '<b>画質</b>：JPEGの圧縮の強さ。下げるほどファイルは軽くなりますが、下げすぎるとブロック状のノイズや色のにじみが出ます。<br><b>色空間</b>：色の範囲の決まりごと。<b>sRGB</b>はWebやスマホの標準。<b>Adobe RGB</b>は印刷向けで、対応していない環境では色がくすんで見えます。<br><b>SNSの再圧縮</b>：多くのSNSは、アップロードされた写真をさらに圧縮します。「SNSに投稿したつもりで見る」で確かめよう。<br>「拡大」と「比較」を使うと、劣化がよく見えます。',
+    task: '<b>SNSに載せる</b>つもりで、<b>画質</b>と<b>色空間</b>を選ぼう。',
+    check(m, S, m0, st) {
+      const e = st.exp, info = st.info;
+      if (!info) return ng('書き出し中だポン……', '書き出し中だ……');
+      const extra = `<div class="sub">ファイルサイズ：約${Math.round(info.kb)}KB（2400万画素の写真なら 約${(info.kb * 69 / 1024).toFixed(1)}MB）</div>`;
+      if (e.space === 'adobe') return ng('色がくすんでるポン。SNSやスマホはAdobe RGBを正しく表示できないことが多いポン。sRGBにするポン。', '色が抜けてる！SNSならsRGBだ！', extra);
+      if (e.q <= 40) return ng('ブロック状のノイズが出てるポン。「拡大」で見てみるポン。画質を上げるポン。', 'ブロックノイズだらけだ！画質を上げろ！', extra);
+      if (e.q >= 100) return ng('きれいだけど重いポン。SNSでどうせ圧縮し直されるから、90か70で十分だポン。', '重いだけだ！どうせSNSで再圧縮される！90か70にしろ！', extra);
+      return ok(`sRGBで画質${e.q}。軽くて、見た目もほとんど変わらないポン。「SNSに投稿したつもり」でも確かめてみるポン。`, `sRGBで画質${e.q}。軽くて十分きれいだ。それでいい。`, extra);
+    },
+  },
+  {
+    id: 'final', title: '卒業試験：封印', scene: LENS_A, final: true, dust: DUST, mask: true, setup: {},
+    sliders: ['lensProfile', 'caFix', 'defringe', 'temp', 'exposure', 'highlights', 'shadows', 'whites', 'blacks', 'texture', 'clarity', 'vibrance', 'nr', 'cnr', 'mExp'],
+    sealed: ['tint', 'contrast', 'dehaze', 'saturation'],
+    quote: Q('封印してやる！『コントラスト』なんて必要ねぇ、へへへ……普通の『彩度』にももう用はねぇ！へへへへ……『かすみの除去』も必要ねぇや。へへへへ、誰が『色かぶり』なんか……テメェなんか恐かねぇ！！基本スライダーだけで、野郎、仕上げてやらぁ！！'),
+    plain: 'ここまで来たあなたは、基本スライダーだけで写真を仕上げられます。<br>“撮って出し”の写真をもう一度、最初から仕上げてみよう。おすすめの順番は<br><b>レンズ補正 → 露光量 → 色温度 → 白・黒レベル → ハイライト → シャドウ → ノイズ軽減 → ゴミ取り</b>。<br>空の調整には部分補正も使えます。封印されたスライダーは使えません。チェック項目は写真のすぐ下に出ます。',
+    task: '写真の下の<b>全項目に合格</b>すれば卒業だ。ゴミは写真をクリックして消そう。迷ったら<b>チェック項目をクリック</b>するとヒントが出る。',
+    check(m, S, m0, st) {
+      const d = (m.sign.b - m.sign.r) / Math.max(m.sign.l, .05);
+      const P = x => Math.round(x * 100), sg = v => (v > 0 ? '+' : '') + v, now = `<br><span class="mute">`, end = '</span>';
+      const lensMiss = [!S.lensProfile && '「プロファイル補正」にチェック', !S.caFix && '「色収差を除去」にチェック', S.defringe < 6 && `フリンジ軽減を 6 以上に（いま ${S.defringe}）`].filter(Boolean);
+      const sub = m.subject.l, shd = m.shadow.l, cl = m.cloud;
+      const items = [
+        ['レンズ補正', S.lensProfile && S.caFix && S.defringe >= 6,
+          lensMiss.length ? `あと：${lensMiss.join('、')}。四隅の暗さ・木の枝の紫や緑のフチが消えればOK。` : '完了だポン。四隅の暗さと色のフチが消えたポン。'],
+        ['露光量', sub >= .40 && sub <= .58,
+          (sub < .40 ? '赤い上着の人がまだ暗いポン。<b>露光量を右へ</b>。' : sub > .58 ? '赤い上着の人が明るすぎるポン。<b>露光量を左へ</b>。' : 'ちょうどいいポン。') +
+          `${now}いまの人物の明るさ ${P(sub)}（合格 40〜58）。目安は露光量 +1 前後（いま ${sg(S.exposure)}）。${end}`],
+        ['色温度', d <= .06 && d >= -.14,
+          (d > .06 ? '白い看板がまだ青いポン。<b>色温度を右（黄色側）へ</b>。' : d < -.14 ? '黄色くなりすぎだポン。<b>色温度を少し左へ</b>。' : '看板が白く見えてるポン。') +
+          `${now}看板が白く見えるところが正解。目安は +45 前後（いま ${sg(S.temp)}）。${end}`],
+        ['白・黒レベル', S.whites >= 5 && S.blacks <= -5,
+          (S.whites < 5 ? '<b>白レベルを少し右へ</b>（+5以上）。' : '') + (S.blacks > -5 ? '<b>黒レベルを少し左へ</b>（-5以下）。' : '') + (S.whites >= 5 && S.blacks <= -5 ? 'OKだポン。' : '') +
+          `${now}この試験は「白を少し上げて、黒を少し下げる」ができていれば合格。正解の数値は1つじゃないけど、迷ったら<b>白 +15・黒 -15</b>くらいから。ヒストグラムの山の両端が、壁に触れる手前まで広がればいいポン（いま 白 ${sg(S.whites)}・黒 ${sg(S.blacks)}）。${end}`],
+        ['雲の形', cl.hi <= .2 && cl.l >= .62,
+          (cl.hi > .2 ? '雲が白飛びして、形が消えてるポン。<b>ハイライトを左へ</b>（-45前後）。それでも飛ぶなら「🤖 空を選択」して、マスクの露光量を少し下げる。' :
+           cl.l < .62 ? '雲がグレーに沈んでるポン。ハイライトか、空マスクの露光量を下げすぎだポン。少し戻すポン。' : '雲のモコモコが見えてるポン。') +
+          `${now}雲の白飛び ${P(cl.hi)}%（合格 20%以下）・雲の明るさ ${P(cl.l)}（合格 62以上）。「白飛び・黒つぶれを表示」をオンにすると、飛んでる場所が赤で見えるポン。${end}`],
+        ['木陰のタヌキ', shd >= .22 && shd <= .45,
+          (shd < .22 ? '木陰が暗くて、タヌキが見えないポン。<b>シャドウを右へ</b>（+50前後）。' : shd > .45 ? '木陰が明るすぎて、昼の影に見えないポン。シャドウを少し戻すポン。' : 'タヌキとベンチが見えてるポン。') +
+          `${now}木陰の明るさ ${P(shd)}（合格 22〜45）。シャドウはいま ${sg(S.shadows)}。${end}`],
+        ['ノイズ', S.nr >= 15 && S.nr <= 65 && S.cnr >= 15 && S.cnr <= 85,
+          (S.nr < 15 ? '<b>ノイズ軽減（輝度）を上げる</b>（15以上）。' : S.nr > 65 ? 'ノイズ軽減（輝度）が強すぎて、のっぺりしてるポン（65以下に）。' : '') +
+          (S.cnr < 15 ? '<b>カラーノイズ軽減を上げる</b>（15以上）。' : S.cnr > 85 ? 'カラーノイズ軽減が強すぎだポン（85以下に）。' : '') +
+          `${now}目安は 輝度 30・カラー 35 くらい（いま ${S.nr}・${S.cnr}）。木陰を「拡大」して、赤や緑のブツブツが消えればOK。${end}`],
+        [`ゴミ取り ${st.healed}/${DUST.length}`, st.healed >= DUST.length,
+          st.healed >= DUST.length ? '全部消えたポン。' :
+          `あと ${DUST.length - st.healed} 個。「スポットを可視化」をオンにすると、ゴミが<b>灰色の丸いシミ</b>になって浮かび上がるポン。空の中や、山・草原の上を探して、写真をクリック。人とタヌキはクリックしちゃダメだポン。`],
+      ];
+      return items.every(i => i[1])
+        ? ok('全項目合格だポン！ 基本スライダーだけで仕上げたポン！', '全項目合格！ 基本スライダーだけで、野郎、仕上げやがった！', chips(items))
+        : ng(`あと少しだポン。（${items.filter(i => i[1]).length}/${items.length}）`, `あと少しだ！（${items.filter(i => i[1]).length}/${items.length}）`, chips(items));
+    },
+  },
+  {
+    id: 'auto', no: '奥義', title: '最後の最後：身もふたもないやり方', scene: RAW_A, own: true, setup: {},
+    sliders: ['temp', 'exposure', 'highlights', 'shadows', 'whites', 'blacks', 'texture', 'clarity', 'vibrance', 'nr', 'cnr'],
+    presets: [['🪄 自動補正', AUTO_A, '自動補正したポン。……だいたい良くなったポン。だいたいは。']],
+    quote: Q('最後の最後に、身もふたもない簡単なやり方を教えるポン。', '<b>自動補正</b>を押す。以上だポン。', '……いや、本当だポン。ただし、続きがあるポン。'),
+    plain: 'なんでも出来るようになったキミなら、<b>自動補正を押してから、気に入らないところだけを変えればOK</b>だよ！<br>でもこれ、<b>どこが気に入らないか</b>、<b>どの値で変わるか</b>がわからないと出来ないんだ。<br>ここまでの講座は、そのための練習でした。<br><br>自動補正は「平均的にそこそこ」な仕上がりを作ってくれます。でも、写真の気分（ハイキーにしたい、木陰はもっと暗く残したい、など）までは知りません。そこを直すのがキミの仕事です。<br>例：木陰が明るすぎて昼の影に見えない → シャドウを少し戻す／人の肌がのっぺり → テクスチャを戻す／もっと爽やかに → 色温度を少し左へ<br><br>自動補正を毛嫌いせずに使ってね。',
+    task: '<b>🪄 自動補正</b>を押してから、<b>気に入らないところを1つ以上</b>直してみよう。',
+    check(m, S, m0, st) {
+      const a = st.acts, isAuto = Object.keys(AUTO_A).every(k => S[k] === AUTO_A[k]);
+      if (isAuto) a.auto = true;
+      if (!a.auto) return ng('まずは「🪄 自動補正」を押すポン。遠慮はいらないポン。', 'いいから自動補正を押せ！遠慮するな！');
+      if (isAuto) return ng('自動補正で、だいたい良くなったポン。……でもボクは木陰がちょっと明るすぎると思うポン。キミはどこが気に入らないポン？ そこだけ直すポン。', 'だいたい良くなった。だいたいはな！ 気に入らないところを1つ直せ！');
+      const diff = Object.keys(AUTO_A).filter(k => S[k] !== AUTO_A[k]).map(k => SL[k].nm.replace(/（.*）/, ''));
+      return ok(`${diff.slice(0, 3).join('・')}${diff.length > 3 ? 'など' : ''}を直したポン。なんでも出来るようになったキミなら、自動補正を押してから気に入らないところだけを変えればOKだポン！ でもこれ、どこが気に入らないか、どの値で変わるかがわからないと出来ないんだポン。自動補正を毛嫌いせずに使ってね。……ポン。`,
+        `${diff.slice(0, 3).join('・')}を直したな。自動補正を押して、気に入らないところだけ変えればいい。だがそれは、どこが気に入らないか・どの値で変わるかがわかるキミだから出来ることだ。自動補正を毛嫌いするなよ！……ポン`);
+    },
+  },
+  {
+    id: 'free', no: '自由', title: '自分の写真で練習', scene: RAW_A, free: true, setup: {},
+    sliders: KEYS.filter(k => !SEAL_MSG[k] && k !== 'mExp'), sealed: Object.keys(SEAL_MSG),
+    quote: Q('卒業おめでとうだポン。……いや、卒業してなくても構わないポン。', 'ここからは自分の写真で遊ぶポン。封印を解くかどうかは、あなた次第だポン。'),
+    own: true,
+    plain: '自分で撮った写真（JPEGなど）を読み込んで、同じスライダーで練習できます。写真はブラウザの中だけで処理され、どこにも送信されません。<br>※JPEGはRAWより情報が少ないので、真っ白に飛んだ部分や真っ黒に潰れた部分は戻せません。大きな写真は長辺1600pxに縮小して扱います。',
+    task: '「📂 写真を読み込む」から写真を選ぼう。読み込まなければ練習用の写真で自由に遊べる。',
+    idle: ['自由に現像するポン。気に入ったら「JPEGで保存」だポン。', '好きにやれ。気に入ったら「JPEGで保存」だ。'],
+  },
+];
+
+/* ───────── 状態 ───────── */
+const STORE = 'rawIntro_v1';
+let prog = { done: [], last: 0 };
+try { prog = { ...prog, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch (e) {}
+const saveProg = () => { try { localStorage.setItem(STORE, JSON.stringify(prog)); } catch (e) {} };
+
+let li = clamp(prog.last | 0, 0, LESSONS.length - 1);
+let S = ZERO(), S0 = ZERO(), base = null, m0 = null, acts = {}, unsealed = false, userRad = null;
+let split = .5, dragging = false;
+let maskFlash = 0, maskOn = false, healed = new Set(), dustMap = null, maskOv = null;
+let expSt = { q: 100, space: 'adobe', sns: false }, expInfo = null, expJob = 0;
+const camCache = new Map();
+const radCache = {};
+const getRad = k => radCache[k] || (radCache[k] = k === 'A' ? sceneA() : sceneB());
+function getBase(o) {
+  const key = JSON.stringify(o);
+  if (camCache.has(key)) { const v = camCache.get(key); camCache.delete(key); camCache.set(key, v); return v; }
+  const v = camera(getRad(o.scene), o);
+  camCache.set(key, v);
+  while (camCache.size > 4) camCache.delete(camCache.keys().next().value);
+  return v;
+}
+
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const off = mkCanvas(720, 480), offB = mkCanvas(720, 480);
+let img = null, disp = null, last = null;
+
+function ensureBuffers() {
+  if (!img || img.width !== base.W || img.height !== base.H) {
+    img = new ImageData(base.W, base.H); disp = new Float32Array(base.W * base.H * 3);
+    off.width = offB.width = cv.width = base.W; off.height = offB.height = cv.height = base.H;
+  }
+}
+/* センサーのゴミ（消したものは除く） */
+function buildDust(L) {
+  if (!L.dust) return null;
+  const { W, H } = base, m = new Float32Array(W * H).fill(1);
+  L.dust.forEach(([x0, y0, r, s], idx) => {
+    if (healed.has(idx)) return;
+    const R = Math.ceil(r * 2.5);
+    for (let y = Math.max(0, y0 - R); y < Math.min(H, y0 + R); y++) for (let x = Math.max(0, x0 - R); x < Math.min(W, x0 + R); x++) {
+      const d = Math.hypot(x - x0, y - y0) / r; m[y * W + x] *= 1 - s * Math.exp(-d * d);
+    }
+  });
+  return m;
+}
+function buildMaskOverlay() {
+  if (!base.sky) return null;
+  const { W, H } = base, c = mkCanvas(W, H), im = new ImageData(W, H);
+  for (let i = 0; i < W * H; i++) { const k = i * 4; im.data[k] = 255; im.data[k + 1] = 40; im.data[k + 2] = 60; im.data[k + 3] = base.sky[i] * 120; }
+  c.getContext('2d').putImageData(im, 0, 0);
+  return c;
+}
+const devOpts = () => ({ dust: dustMap, mask: maskOn });
+function measure(L) {
+  if (L.free || L.intro) return null;
+  const R = L.scene && L.scene.scene === 'B' ? REG_B : REG_A, m = {};
+  for (const k in R) m[k] = region(base, disp, R[k]);
+  return m;
+}
+function renderBefore() {
+  const L = LESSONS[li];
+  const B0 = L.haze ? getBase(hazeOpts({})) : base;
+  const im = new ImageData(B0.W, B0.H), dp = new Float32Array(B0.W * B0.H * 3);
+  develop(B0, L.intro ? ZERO() : S0, im, dp, false, { dust: L.dust ? buildDustAll(L) : null });
+  offB.getContext('2d').putImageData(im, 0, 0);
+}
+function buildDustAll(L) { const keep = healed; healed = new Set(); const m = buildDust(L); healed = keep; return m; }
+
+/* スポットの可視化：輪郭だけの白黒画面 */
+function spotVis() {
+  const { W, H } = base, n = W * H, L = new Float32Array(n);
+  for (let i = 0; i < n; i++) L[i] = .2126 * disp[i * 3] + .7152 * disp[i * 3 + 1] + .0722 * disp[i * 3 + 2];
+  const b = blur(L, W, H, 6, 2), d = img.data;
+  for (let i = 0; i < n; i++) { const v = 255 * (1 - clamp(Math.abs(L[i] - b[i]) * 14, 0, 1)); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; }
+}
+
+/* 書き出しのプレビュー（実際にJPEGへ圧縮して戻す） */
+async function exportPreview() {
+  const job = ++expJob; expInfo = null;
+  const { W, H } = base, c = mkCanvas(W, H), x = c.getContext('2d');
+  const im = new ImageData(W, H);
+  develop(base, S, im, new Float32Array(W * H * 3), false, devOpts());
+  if (expSt.space === 'adobe') {
+    const d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const g = .2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2];
+      d[i] = g + (d[i] - g) * .72; d[i + 1] = g + (d[i + 1] - g) * .72; d[i + 2] = g + (d[i + 2] - g) * .72;
+    }
+  }
+  x.putImageData(im, 0, 0);
+  const enc = q => new Promise(r => c.toBlob(r, 'image/jpeg', q));
+  let blob = await enc(expSt.q / 100);
+  const kb = blob.size / 1024;
+  let bmp = await createImageBitmap(blob);
+  if (expSt.sns) { x.drawImage(bmp, 0, 0); blob = await enc(.55); bmp = await createImageBitmap(blob); }
+  if (job !== expJob) return;
+  off.getContext('2d').drawImage(bmp, 0, 0);
+  expInfo = { kb }; draw(); judge();
+}
+
+let pending = false;
+const req = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; render(); }); } };
+function render() {
+  const L = LESSONS[li];
+  ensureBuffers();
+  last = develop(base, S, img, disp, $('#optClip').checked, devOpts());
+  if (L.dust && $('#optSpots').checked) spotVis();
+  off.getContext('2d').putImageData(img, 0, 0);
+  if (L.export) exportPreview();
+  draw(); drawHist(last.hist); if (L.curve) drawCurve(); judge();
+}
+function zoomRect() {
+  const L = LESSONS[li];
+  if (!$('#optZoom').checked) return [0, 0, base.W, base.H];
+  const z = L.zoom || [.3, .3, .7, .7];
+  const cx = (z[0] + z[2]) / 2 * base.W, cy = (z[1] + z[3]) / 2 * base.H, w = base.W / 2.6, h = base.H / 2.6;
+  return [clamp(cx - w / 2, 0, base.W - w), clamp(cy - h / 2, 0, base.H - h), w, h];
+}
+function draw() {
+  const [sx, sy, sw, sh] = zoomRect(), zoomed = sw < base.W;
+  ctx.imageSmoothingEnabled = !zoomed;
+  ctx.drawImage(off, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+  if (maskOn && maskOv && $('#optMask').checked) ctx.drawImage(maskOv, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+  const cmp = $('#optCompare').checked;
+  $('#tagB').hidden = $('#tagA').hidden = !cmp;
+  if (cmp) {
+    const px = split * cv.width;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, px, cv.height); ctx.clip();
+    ctx.drawImage(offB, sx, sy, sw, sh, 0, 0, cv.width, cv.height); ctx.restore();
+    ctx.fillStyle = '#fff'; ctx.fillRect(px - 1, 0, 2, cv.height);
+    ctx.beginPath(); ctx.arc(px, cv.height / 2, 11, 0, 7); ctx.fill();
+    ctx.fillStyle = '#333'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⇔', px, cv.height / 2 + 1);
+  }
+}
+function drawHist(h) {
+  const c = $('#hist'), x = c.getContext('2d'), W = c.width, H = c.height;
+  x.clearRect(0, 0, W, H); x.fillStyle = '#16171a'; x.fillRect(0, 0, W, H);
+  let mx = 1;
+  for (const ch of h) for (let i = 1; i < 127; i++) mx = Math.max(mx, ch[i]);
+  x.globalCompositeOperation = 'lighter';
+  ['rgba(230,70,70,.75)', 'rgba(70,200,90,.75)', 'rgba(80,120,240,.75)'].forEach((col, k) => {
+    x.fillStyle = col; x.beginPath(); x.moveTo(0, H);
+    for (let i = 0; i < 128; i++) x.lineTo(i / 127 * W, H - Math.min(Math.sqrt(h[k][i] / mx), 1.05) * (H - 6));
+    x.lineTo(W, H); x.fill();
+  });
+  x.globalCompositeOperation = 'source-over';
+  x.strokeStyle = '#333'; for (let q = 1; q < 4; q++) { x.beginPath(); x.moveTo(q * W / 4, 0); x.lineTo(q * W / 4, H); x.stroke(); }
+  if (last && last.hi > .001) { x.fillStyle = '#ff4a5a'; x.beginPath(); x.moveTo(W, 0); x.lineTo(W - 14, 0); x.lineTo(W, 14); x.fill(); }
+  if (last && last.lo > .001) { x.fillStyle = '#4a8aff'; x.beginPath(); x.moveTo(0, 0); x.lineTo(14, 0); x.lineTo(0, 14); x.fill(); }
+}
+
+let passedOnce = false;
+function judge() {
+  const L = LESSONS[li], v = $('#verdict');
+  if (!L.check) {
+    v.className = ''; v.textContent = voice(L.idle, true);
+    setNext(true); return;
+  }
+  const res = L.check(measure(L), S, m0, { acts, maskOn, healed: healed.size, exp: expSt, info: expInfo, hi: last ? last.hi : 0, lo: last ? last.lo : 0 });
+  lastOk = res.ok;
+  v.className = res.ok ? 'ok' : 'ng'; v.innerHTML = (res.ok ? '✓ ' : '') + esc(voice(res.v, res.ok)) + res.extra;
+  if (res.ok && !lessonPassed) { lessonPassed = true; heat(-25); }
+  if (res.ok && !prog.done.includes(L.id)) { prog.done.push(L.id); saveProg(); buildSteps(); }
+  if (res.ok && L.final && !passedOnce) { passedOnce = true; $('#grad').classList.add('show'); }
+  setNext(res.ok);
+}
+function setNext(okNow) {
+  const b = $('#btnNext'), L = LESSONS[li];
+  b.disabled = li === LESSONS.length - 1;
+  b.textContent = L.intro ? 'はじめる ▶' : (okNow || prog.done.includes(L.id) ? '次へ ▶' : 'スキップ ▶');
+  b.classList.toggle('pri', okNow || !!L.intro);
+}
+
+/* ───────── 宇宙タヌキの機嫌・イベント ───────── */
+let temper = 0, lessonPassed = false, lastOk = false, sealHits = 0, extFlag = {}, lastOdd = Date.now();
+const level = () => temper < 35 ? 0 : temper < 70 ? 1 : 2;
+const PRE_NG = ['馬鹿野郎！', 'このスットコドッコイ！', '何度言わせる！'];
+function voice([p, r], good) {
+  const lv = level();
+  if (lv === 0) return p;
+  if (lv === 1) return r;
+  return (good ? 'フン、' : PRE_NG[r.length % 3] + ' ') + r + '……ポン';
+}
+function paintMood() {
+  $('#ava').className = 'ava l' + level();
+  $('#mood').textContent = ['ご機嫌', 'ムッ', '激おこ'][level()];
+}
+function heat(n) {
+  const b = level(); temper = clamp(temper + n, 0, 100);
+  if (level() !== b) { paintMood(); judge(); }
+}
+setInterval(() => {
+  const floor = li * 3;
+  if (temper > floor) { const b = level(); temper = Math.max(floor, temper - 1.2); if (level() !== b) { paintMood(); judge(); } }
+}, 1000);
+
+const ODD = [
+  'ところで、ボクの故郷の星ではヒストグラムを焼いて食べるポン。',
+  'RAWとは「ラーメン・後で・食べる」の略だポン。……嘘だポン。',
+  '昨日、月の裏で露光量+5の写真を見たポン。あれはただの太陽だったポン。',
+  'スライダーは右に動かすと右に動く。これは宇宙の真理だポン。',
+  'ボクの尻尾の毛は、1本1本がテクスチャ+100だポン。',
+  '白レベルを上げすぎた写真は、天国の入り口と呼ばれているポン。',
+  'ヒストグラムの山に登ったことがあるか？ ボクはあるポン。頂上は真っ白だったポン。',
+  '宇宙ではノイズのことを「星」と呼ぶポン。だから消しすぎるなポン。',
+  'たまに思うポン。ボクは本当にタヌキなのか、と……。',
+  '色温度を上げると写真は温かくなる。でも部屋は暖まらないポン。悲しいポン。',
+  '今の動き、悪くないポン。……いや、なんでもないポン。',
+  'ボクの好きな色温度は、こたつの中の色だポン。',
+];
+function maybeOdd() {
+  const now = Date.now();
+  if (now - lastOdd < 30000 || Math.random() > .03) return;
+  lastOdd = now; toast('🦝 ' + ODD[Math.random() * ODD.length | 0]);
+}
+
+/* 振り切ったときのイベント [演出, お叱り] */
+const EXT = {
+  'temp+': ['orange', 'サウナか！ 誰が色温度を最大にしろと言った！'],
+  'temp-': ['blue', '南極か！ 凍えるわ！ 誰がそんなことをしろと言った！'],
+  'tint+': ['tail', '誰が『色かぶり』を極めろと言った！'],
+  'tint-': ['tail', '誰が『色かぶり』を極めろと言った！'],
+  'exposure+': ['flash', 'まぶしっ！ 太陽でも作る気か！'],
+  'exposure-': ['black', '停電か！？ ……いや、キミの露光量だ！'],
+  'contrast+': ['tail', '誰がそんなことをしろと言った！ コントラストは忘れろと言っただろう！'],
+  'contrast-': ['fog', '眠いのか？ 写真まで眠そうだぞ！'],
+  'highlights+': ['flash', '白が飛んだ！？ ……いや、これは飛ばしすぎだ！'],
+  'highlights-': ['shake', '雲が灰色だ！ 梅雨か！'],
+  'shadows+': ['tail', 'スケベの極み！ 暗いところを見すぎだ！'],
+  'shadows-': ['black', '闇に飲まれた……誰がそんなことをしろと言った！'],
+  'whites+': ['flash', '天井を突き破るな！'],
+  'whites-': ['fog', '天井を床まで下げるな！'],
+  'blacks+': ['fog', '床を天井まで上げるな！'],
+  'blacks-': ['black', '床が抜けた！ 地下何階だ！'],
+  'texture+': ['shake', '毛穴の解像度が宇宙一だ！ 誰がそこまでしろと言った！'],
+  'texture-': ['tail', 'のっぺらぼう！ 妖怪を量産するな！'],
+  'clarity+': ['shake', '劇画か！ 顔が濃い！'],
+  'clarity-': ['blurfx', '夢の中か……ここはどこだ……いや起きろ！'],
+  'dehaze+': ['tail', '未熟者ォォ！ かすみの除去を最大にする奴があるか！'],
+  'dehaze-': ['fog', 'モヤを足すな！ 霧の中から何が出てくると思った！'],
+  'vibrance+': ['shake', '優等生がグレた！ 自然な彩度にも限度がある！'],
+  'vibrance-': ['gray', 'モノクロ映画か……味があるな。……いや、そういう課題じゃない！'],
+  'saturation+': ['rainbow', '伝説のサイドマックスだ！！'],
+  'saturation-': ['gray', '色が……消えた……誰がそんなことをしろと言った！'],
+  'nr+': ['tail', 'ツルッツルの蝋人形だ！ 誰がそんなことをしろと言った！'],
+  'cnr+': ['gray', '色が抜けた！ 色ノイズと一緒に色まで消すな！'],
+  'defringe+': ['shake', '紫を恨みすぎだ！ 紫の薔薇の人に謝れ！'],
+  'mExp+': ['flash', '空が爆発した！ 誰がそんなことをしろと言った！'],
+  'mExp-': ['black', '昼の空を夜にするな！'],
+  'hBl+': ['shake', '空が紫！？ 別の惑星か！'],
+  'hBl-': ['shake', '空が緑！？ 別の惑星か！'],
+  'sBl+': ['blue', '空が青すぎる！ ペンキで塗ったのか！'],
+  'sBl-': ['gray', '空が灰色……梅雨か！'],
+  'lBl+': ['flash', '空が白い！ 誰がそんなことをしろと言った！'],
+  'lBl-': ['black', '宇宙が見えた……ボクの故郷だ……いや、昼だ！'],
+  'hOr+': ['tail', '誰が肌を黄緑にしろと言った！'],
+  'hOr-': ['tail', '誰が肌を真っ赤にしろと言った！'],
+  'sOr+': ['orange', 'ミカン星人の襲来だ！'],
+  'sOr-': ['gray', '顔色が悪い！ 病院へ行け！'],
+  'lOr+': ['flash', '顔が光ってる！ 仏像か！'],
+  'lOr-': ['shake', '顔が土偶だ！'],
+};
+function checkExtreme(k, v) {
+  const d = SL[k], dir = v >= d.max ? '+' : v <= d.min ? '-' : '';
+  if (!dir || (dir === '-' && d.min === 0)) { delete extFlag[k]; return; }
+  if (extFlag[k] === dir) return;
+  extFlag[k] = dir;
+  const [fx, msg] = EXT[k + dir] || ['tail', '誰がそんなことをしろと言った！'];
+  heat(30);
+  fireEvent(fx, msg, k);
+}
+function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+function scold(msg) {
+  const s = $('#scold');
+  s.innerHTML = esc(msg + (level() === 2 ? '……ポン' : '')) + '<small>― 宇宙タヌキ</small>';
+  restart(s, 'show');
+}
+function shake() { restart(document.body, 'shake'); setTimeout(() => document.body.classList.remove('shake'), 600); }
+function knock(k) {
+  S[k] = S0[k]; delete extFlag[k];
+  const inp = document.querySelector(`input[data-k="${k}"]`);
+  if (inp) { inp.value = S[k]; $('#v_' + k).textContent = fmt(k, S[k]); }
+  req();
+}
+function tailSlap(after) {
+  sfx('whoosh');
+  restart($('#tail'), 'go');
+  setTimeout(() => { sfx('bonk'); shake(); restart($('#beshi'), 'show'); after && after(); }, 480);
+}
+function fireEvent(fx, msg, k) {
+  scold(msg);
+  if (fx === 'tail') { tailSlap(() => k && knock(k)); return; }
+  sfx(fx === 'flash' || fx === 'rainbow' ? 'zap' : 'boom');
+  if (['flash', 'black', 'orange', 'blue', 'fog'].includes(fx)) { const f = $('#fx'); f.className = ''; void f.offsetWidth; f.className = fx; }
+  if (['rainbow', 'blurfx', 'gray'].includes(fx)) {
+    const s = $('#stage'); restart(s, fx);
+    clearTimeout(fireEvent['h' + fx]); fireEvent['h' + fx] = setTimeout(() => s.classList.remove(fx), fx === 'rainbow' ? 4000 : 2200);
+  }
+  if (fx === 'shake' || fx === 'rainbow') shake();
+}
+
+/* 効果音（Web Audio で合成。ファイル不要） */
+let AC = null, sound = localStorage.getItem('rawIntro_snd') !== '0';
+function sfx(kind) {
+  if (!sound) return;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  const a = AC, t = a.currentTime;
+  const tone = (f0, f1, dur, type, vol) => {
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur);
+  };
+  const hiss = (dur, vol, fc) => {
+    const len = Math.floor(a.sampleRate * dur), b = a.createBuffer(1, len, a.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len);
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = b; f.type = 'lowpass'; f.frequency.value = fc; g.gain.value = vol;
+    s.connect(f).connect(g).connect(a.destination); s.start(t);
+  };
+  if (kind === 'bonk') { tone(190, 45, .35, 'sine', .7); hiss(.15, .6, 2200); }
+  else if (kind === 'whoosh') hiss(.45, .35, 700);
+  else if (kind === 'zap') { tone(700, 2000, .3, 'square', .06); }
+  else tone(110, 38, .55, 'triangle', .5);
+}
+
+/* ───────── トーンカーブの描画と操作 ───────── */
+function drawCurve() {
+  const c = $('#curveCv'); if (!c) return;
+  const x = c.getContext('2d'), W = c.width, H = c.height, P = 14, w = W - P * 2, h = H - P * 2;
+  x.fillStyle = '#16171a'; x.fillRect(0, 0, W, H);
+  if (last) {
+    const t = new Float32Array(128); let mx = 1;
+    for (let i = 0; i < 128; i++) { t[i] = last.hist[0][i] + last.hist[1][i] + last.hist[2][i]; if (i > 0 && i < 127) mx = Math.max(mx, t[i]); }
+    x.fillStyle = 'rgba(200,200,200,.12)'; x.beginPath(); x.moveTo(P, P + h);
+    for (let i = 0; i < 128; i++) x.lineTo(P + i / 127 * w, P + h - Math.min(Math.sqrt(t[i] / mx), 1) * h);
+    x.lineTo(P + w, P + h); x.fill();
+  }
+  x.strokeStyle = '#333'; x.lineWidth = 1;
+  for (let q = 0; q <= 4; q++) { x.beginPath(); x.moveTo(P + q * w / 4, P); x.lineTo(P + q * w / 4, P + h); x.stroke(); x.beginPath(); x.moveTo(P, P + q * h / 4); x.lineTo(P + w, P + q * h / 4); x.stroke(); }
+  x.setLineDash([4, 4]); x.strokeStyle = '#666'; x.beginPath(); x.moveTo(P, P + h); x.lineTo(P + w, P); x.stroke(); x.setLineDash([]);
+  const lut = curveLUT(curveYs(S));
+  x.strokeStyle = '#f0a23a'; x.lineWidth = 2.5; x.beginPath();
+  for (let k = 0; k <= 1024; k += 8) { const px = P + k / 1024 * w, py = P + h - clamp(lut[k], 0, 1) * h; k ? x.lineTo(px, py) : x.moveTo(px, py); }
+  x.stroke();
+  curveYs(S).forEach((y, i) => { x.fillStyle = curveDrag === i ? '#fff' : '#f0a23a'; x.beginPath(); x.arc(P + CURVE_X[i] * w, P + h - y * h, 6, 0, 7); x.fill(); x.strokeStyle = '#1a1a1a'; x.lineWidth = 2; x.stroke(); });
+}
+let curveDrag = -1;
+function curveMove(e) {
+  const c = $('#curveCv'), r = c.getBoundingClientRect(), P = 14 / c.width * r.height;
+  const y = clamp(1 - (e.clientY - r.top - P) / (r.height - P * 2), 0, 1), i = curveDrag, k = 'cv' + i;
+  if (i === 0) S[k] = clamp(y, 0, Math.min(.45, S.cv1 - .02));
+  else if (i === 4) S[k] = clamp(y, Math.max(.55, S.cv3 + .02), 1);
+  else S[k] = clamp(y, S['cv' + (i - 1)] + .02, S['cv' + (i + 1)] - .02);
+  S[k] = Math.round(S[k] * 1000) / 1000;
+  req();
+}
+$('#sliders').addEventListener('pointerdown', e => {
+  if (e.target.id !== 'curveCv') return;
+  const r = e.target.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width;
+  curveDrag = clamp(Math.round((fx - .05) / .9 * 4), 0, 4);
+  try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
+  e.preventDefault(); curveMove(e);
+});
+$('#sliders').addEventListener('pointermove', e => { if (curveDrag >= 0 && e.target.id === 'curveCv') curveMove(e); });
+$('#sliders').addEventListener('pointerup', () => { if (curveDrag >= 0) { curveDrag = -1; drawCurve(); } });
+$('#sliders').addEventListener('dblclick', e => { if (e.target.id === 'curveCv') { Object.assign(S, { cv0: 0, cv1: .25, cv2: .5, cv3: .75, cv4: 1 }); req(); } });
+
+/* ───────── UI ───────── */
+function buildSteps() {
+  $('#steps').innerHTML = LESSONS.map((L, i) => `<button data-i="${i}" class="${i === li ? 'cur' : ''} ${prog.done.includes(L.id) ? 'done' : ''}" title="${esc(L.title)}">${esc(L.no || i)}</button>`).join('');
+}
+function fmt(k, v) { return SL[k].type === 'check' ? (v ? 'ON' : 'OFF') : SL[k].fmt ? SL[k].fmt(v) : (v > 0 ? '+' : '') + Math.round(v); }
+function buildSliders() {
+  const L = LESSONS[li], box = $('#sliders');
+  const keys = KEYS.filter(k => L.sliders.includes(k) || (L.sealed || []).includes(k));
+  box.innerHTML = keys.map(k => {
+    const d = SL[k], sealed = (L.sealed || []).includes(k) && !unsealed;
+    if (sealed) return `<div class="sl sealed" data-seal="${k}"><span class="nm">${d.nm}</span><div class="bar">封 印</div><span class="val">封</span></div>`;
+    if (k === 'mExp' && !maskOn) return `<div class="sl"><span class="nm">${d.nm}</span><span class="hint">「🤖 空を選択」を押すと使えます</span><span class="val"></span></div>`;
+    if (d.type === 'check') return `<label class="sl chk"><span class="nm">${d.nm}</span><span><input type="checkbox" data-k="${k}" ${S[k] ? 'checked' : ''}></span><span class="val" id="v_${k}">${fmt(k, S[k])}</span></label>`;
+    return `<label class="sl" title="ダブルクリックで 0 に戻す"><span class="nm">${d.nm}</span><input type="range" data-k="${k}" min="${d.min}" max="${d.max}" step="${d.step || 1}" value="${S[k]}"><span class="val" id="v_${k}">${fmt(k, S[k])}</span></label>`;
+  }).join('') + (L.curve ? `<div class="curvebox"><canvas id="curveCv" width="280" height="280"></canvas><div class="hint">点を上下にドラッグ（ダブルクリックで直線に戻す）</div></div>` : '') + (L.free ? `<label class="sl" style="grid-template-columns:1fr"><span class="nm"><input type="checkbox" id="unseal" ${unsealed ? 'checked' : ''}> 封印を解く（コントラスト・彩度・かすみの除去・色かぶり補正も使う）</span></label>` : '');
+}
+function buildActions() {
+  const L = LESSONS[li], box = $('#actions');
+  let h = '';
+  if (L.haze) {
+    const A = [['hood', '🌂 レンズフードを付ける'], ['wipe', '🧽 前玉を拭く'], ['step', '👣 一歩横にズレて撮り直す']];
+    h = A.map(([k, t]) => `<button class="btn ${acts[k] ? 'on' : ''}" data-act="${k}">${acts[k] ? '✓ ' : ''}${t}</button>`).join('');
+  }
+  if (L.presets) h += L.presets.map(([t], i) => `<button class="btn" data-preset="${i}">${t}</button>`).join('');
+  if (L.mask) h += `<button class="btn ${maskOn ? 'on' : ''}" data-mask="1">${maskOn ? '✓ 空を選択中（押すと外す）' : '🤖 空を選択'}</button>`;
+  if (L.export) {
+    h += `<div class="grp"><span>画質</span>${[100, 90, 70, 40, 10].map(q => `<button class="btn ${expSt.q === q ? 'on' : ''}" data-q="${q}">${q}</button>`).join('')}</div>`;
+    h += `<div class="grp"><span>色空間</span>${[['srgb', 'sRGB'], ['adobe', 'Adobe RGB']].map(([k, t]) => `<button class="btn ${expSt.space === k ? 'on' : ''}" data-space="${k}">${t}</button>`).join('')}</div>`;
+    h += `<div class="grp"><button class="btn ${expSt.sns ? 'on' : ''}" data-sns="1">${expSt.sns ? '✓ ' : ''}📱 SNSに投稿したつもりで見る</button></div>`;
+  }
+  box.innerHTML = h;
+}
+function loadLesson(i) {
+  li = clamp(i, 0, LESSONS.length - 1); prog.last = li; saveProg();
+  const L = LESSONS[li];
+  acts = {}; passedOnce = prog.done.includes(L.id);
+  lessonPassed = false; lastOk = false; sealHits = 0; extFlag = {};
+  maskOn = false; healed = new Set(); expSt = { q: 100, space: 'adobe', sns: false }; expInfo = null;
+  temper = Math.max(temper, li * 3); paintMood();
+  S = { ...ZERO(), ...(L.intro ? GOOD_A : L.setup) }; S0 = { ...S }; chipSel = -1;
+  base = L.free && userRad ? userBase : getBase(L.haze ? hazeOpts(acts) : L.scene);
+  ensureBuffers();
+  dustMap = buildDust(L); maskOv = L.mask ? buildMaskOverlay() : null;
+  develop(base, S0, img, disp, false, devOpts()); m0 = measure(L);
+  renderBefore();
+  $('#lNo').textContent = L.no || `STEP ${li}`;
+  $('#lTitle').textContent = L.title;
+  $('#quote').innerHTML = `<div class="who">${L.own ? '宇宙タヌキ' : 'おとと（宇宙タヌキ） #みんなで作ろうRAW現像入門'}</div>${L.quote}`;
+  $('#plain').innerHTML = L.plain; $('#task').innerHTML = L.task;
+  $('#plainBox').open = !L.final;
+  $('#zoomWrap').hidden = !L.zoom && !L.free && !L.dust; $('#optZoom').checked = !!L.autoZoom;
+  $('#maskWrap').hidden = !L.mask; $('#optMask').checked = false;
+  $('#spotWrap').hidden = !L.dust; $('#optSpots').checked = false;
+  $('#optCompare').checked = !!L.intro;
+  $('#optClip').checked = false;
+  $('#freeTools').hidden = !L.free;
+  $('#btnPrev').disabled = li === 0;
+  $('#btnReset').hidden = !!L.intro;
+  $('#grad').classList.remove('show');
+  $('#stage').classList.toggle('spotting', !!L.dust);
+  $('#histbox').classList.toggle('focus', !!L.histFocus);
+  split = .5;
+  buildSteps(); buildSliders(); buildActions(); render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toast(msg) {
+  const t = $('#toast'); t.innerHTML = msg; t.classList.add('show');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+$('#steps').addEventListener('click', e => { const b = e.target.closest('button'); if (b) loadLesson(+b.dataset.i); });
+/* 卒業試験のチェック項目：クリックでヒント */
+$('#verdict').addEventListener('click', e => {
+  const b = e.target.closest('[data-chip]'); if (!b) return;
+  const i = +b.dataset.chip; chipSel = chipSel === i ? -1 : i; judge();
+});
+/* スライダー（名前・つまみ・数値）をダブルクリックで初期値 0 に戻す（Lightroomと同じ） */
+$('#sliders').addEventListener('dblclick', e => {
+  const lab = e.target.closest('label.sl'), r = lab && lab.querySelector('input[type=range]');
+  if (!r || +r.value === 0) return;
+  e.preventDefault();
+  r.value = 0; r.dispatchEvent(new Event('input', { bubbles: true }));
+  const v = lab.querySelector('.val'); if (v) { v.classList.remove('reset'); void v.offsetWidth; v.classList.add('reset'); }
+});
+$('#sliders').addEventListener('input', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  S[k] = SL[k].type === 'check' ? (e.target.checked ? 1 : 0) : +e.target.value;
+  $('#v_' + k).textContent = fmt(k, S[k]); req();
+  if (SL[k].type !== 'check') { checkExtreme(k, S[k]); maybeOdd(); }
+});
+$('#sliders').addEventListener('dblclick', e => {
+  const k = e.target.dataset.k; if (!k || SL[k].type === 'check') return;
+  S[k] = 0; e.target.value = 0; $('#v_' + k).textContent = fmt(k, 0); delete extFlag[k]; req();
+});
+$('#sliders').addEventListener('click', e => {
+  const s = e.target.closest('[data-seal]'); if (!s) return;
+  heat(12);
+  if (++sealHits >= 3) { sealHits = 0; fireEvent('tail', '封印だと言っとるだろうが！', null); }
+  else toast('🦝 ' + esc(SEAL_MSG[s.dataset.seal]));
+});
+$('#sliders').addEventListener('change', e => {
+  if (e.target.id === 'unseal') { unsealed = e.target.checked; buildSliders(); }
+});
+$('#actions').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.act) {
+    const k = b.dataset.act; acts[k] = !acts[k];
+    const msg = { hood: 'フードで逆光の光をカット！', wipe: '前玉の指紋を拭き取った！', step: '一歩ズレて、太陽を画面の外へ！' }[k];
+    if (acts[k]) toast('🦝 ' + msg);
+    base = getBase(hazeOpts(acts));
+  } else if (b.dataset.preset) {
+    const [, v, msg] = LESSONS[li].presets[+b.dataset.preset];
+    Object.assign(S, v); extFlag = {}; toast('🦝 ' + msg); buildSliders();
+  } else if (b.dataset.mask) {
+    maskOn = !maskOn;
+    clearTimeout(maskFlash);
+    if (maskOn) {
+      // 選んだ範囲を1.5秒だけ赤く見せて、あとは仕上がりが見えるように消す
+      $('#optMask').checked = true;
+      maskFlash = setTimeout(() => { $('#optMask').checked = false; render(); }, 1500);
+      toast('🦝 ピピッ……空を選択したポン。赤く光ったところがマスクだポン。');
+    } else {
+      $('#optMask').checked = false;
+      toast('🦝 マスクを外したポン。空と地面がまた一緒に動くポン。');
+    }
+    buildSliders();
+  } else if (b.dataset.q) expSt.q = +b.dataset.q;
+  else if (b.dataset.space) expSt.space = b.dataset.space;
+  else if (b.dataset.sns) expSt.sns = !expSt.sns;
+  buildActions(); render();
+});
+['optClip', 'optCompare', 'optZoom', 'optMask', 'optSpots'].forEach(id => $('#' + id).addEventListener('change', render));
+$('#btnPrev').addEventListener('click', () => loadLesson(li - 1));
+$('#btnNext').addEventListener('click', () => {
+  const L = LESSONS[li];
+  if (L.check && !lastOk && !prog.done.includes(L.id)) {
+    heat(15);
+    toast('🦝 ' + (level() === 0 ? 'スキップ……？ まあ、いいポン。あとで戻ってくるポン。' : '馬鹿野郎！教えたとおりにやれ！……ポン'));
+  }
+  loadLesson(li + 1);
+});
+$('#snd').addEventListener('click', () => {
+  sound = !sound; localStorage.setItem('rawIntro_snd', sound ? '1' : '0');
+  $('#snd').textContent = sound ? '🔊' : '🔇'; if (sound) sfx('zap');
+});
+$('#snd').textContent = sound ? '🔊' : '🔇';
+$('#btnReset').addEventListener('click', () => loadLesson(li));
+$('#gradClose').addEventListener('click', () => $('#grad').classList.remove('show'));
+
+/* 写真の上の操作：比較線のドラッグ／ゴミ取りのクリック */
+function imgPoint(e) {
+  const r = cv.getBoundingClientRect(), [sx, sy, sw, sh] = zoomRect();
+  return [sx + (e.clientX - r.left) / r.width * sw, sy + (e.clientY - r.top) / r.height * sh];
+}
+function spotClick(e) {
+  const L = LESSONS[li], [x, y] = imgPoint(e);
+  const idx = L.dust.findIndex(([dx, dy, r], i) => !healed.has(i) && Math.hypot(x - dx, y - dy) < r * 2 + 6);
+  if (idx >= 0) {
+    healed.add(idx); dustMap = buildDust(L); sfx('zap');
+    toast(`🦝 ゴミを消したポン！（${healed.size}/${L.dust.length}）`);
+    render(); return;
+  }
+  const p = PROTECT.find(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+  if (p) { heat(30); fireEvent('tail', `誰が${p[4]}を消せと言った！`, null); return; }
+  heat(4); toast('🦝 そこにゴミはないポン。');
+}
+const setSplit = e => { const r = cv.getBoundingClientRect(); split = clamp((e.clientX - r.left) / r.width, 0, 1); draw(); };
+cv.addEventListener('pointerdown', e => {
+  if ($('#optCompare').checked) { dragging = true; cv.setPointerCapture(e.pointerId); setSplit(e); return; }
+  if (LESSONS[li].dust) spotClick(e);
+});
+cv.addEventListener('pointermove', e => { if (dragging) setSplit(e); });
+cv.addEventListener('pointerup', () => { dragging = false; });
+
+/* 自由モード：写真の読み込みと保存 */
+let userBase = null;
+$('#btnLoad').addEventListener('click', () => $('#file').click());
+$('#file').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => {
+    const k = Math.min(1, 1600 / Math.max(im.width, im.height));
+    const c = mkCanvas(Math.round(im.width * k), Math.round(im.height * k));
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    userRad = buildRadiance(c, null, null, null, {});
+    userBase = camera(userRad, { ev: 0 });
+    loadLesson(li);
+    toast('🦝 写真を読み込んだポン。好きに現像するポン。');
+  };
+  im.onerror = () => toast('🦝 この形式の写真は読めなかったポン。JPEGかPNGで試してほしいポン。');
+  im.src = url; e.target.value = '';
+});
+$('#btnSave').addEventListener('click', () => {
+  const im = new ImageData(base.W, base.H), dp = new Float32Array(base.W * base.H * 3);
+  develop(base, S, im, dp, false);
+  const c = mkCanvas(base.W, base.H); c.getContext('2d').putImageData(im, 0, 0);
+  c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'tanuki-develop.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, 'image/jpeg', .92);
+});
+
+loadLesson(li);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# 公開するのは index.html と README のみ。原本は手元管理
+*
+!.gitignore
+!index.html
+!README.md
